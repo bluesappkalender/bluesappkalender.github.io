@@ -427,7 +427,7 @@ async function signUp() {
   const name = val('name').trim();
   const password = val('password');
   const password2 = val('password2');
-  if (name.length < 2) { msg('Bitte gib zuerst deinen Vor- und Nachnamen ein.'); document.getElementById('name').focus(); return; }
+  if (name.length < 2) { msg('Bitte gib zuerst deinen Namen ein.'); document.getElementById('name').focus(); return; }
   if (!email || !password || !password2) { msg('Bitte alle Felder ausfüllen.'); return; }
   if (password.length < 6) { msg('Das Passwort muss mindestens 6 Zeichen haben.'); return; }
   if (password !== password2) { msg('Die beiden Passwörter stimmen nicht überein.'); return; }
@@ -450,7 +450,7 @@ function setMode(m) {
   // no registo o nome vem primeiro (é obrigatório também com o Google)
   const nameRow = document.getElementById('nameRow'), oa = document.getElementById('oauth');
   if (m === 'signup') oa.parentNode.insertBefore(nameRow, oa); else oa.parentNode.insertBefore(oa, nameRow);
-  document.getElementById('nameLbl').textContent = m === 'signup' ? 'Vor- und Nachname' : 'Name oder E-Mail';
+  document.getElementById('nameLbl').textContent = m === 'signup' ? 'Name' : 'Name oder E-Mail';
   showOAuth();
   show('emailRow', m === 'signup' || m === 'forgot');
   show('pwRow', m !== 'forgot');
@@ -517,7 +517,7 @@ document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async e => {
   localStorage.removeItem('pendingName');
   if (mode === 'signup') {
     const nm = val('name').trim();
-    if (nm.length < 2) { msg('Bitte gib zuerst deinen Vor- und Nachnamen ein.'); document.getElementById('name').focus(); return; }
+    if (nm.length < 2) { msg('Bitte gib zuerst deinen Namen ein.'); document.getElementById('name').focus(); return; }
     localStorage.setItem('pendingName', nm);
   }
   if (!oaOn[provider]) await loadOAuth();
