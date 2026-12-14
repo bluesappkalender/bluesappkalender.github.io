@@ -257,6 +257,7 @@ header .who{font-size:13px;color:var(--muted)}
         <button class="primary" id="calSearch" style="margin-top:10px">Termine suchen</button>
         <div id="calRes" style="margin-top:12px"></div>
       </div>
+      <div class="card" style="margin-top:14px" id="teamBox" hidden></div>
       <div class="card" style="margin-top:14px"><button class="primary" id="logout2">Abmelden</button></div>
     </div>
   </section>
@@ -360,7 +361,7 @@ async function signIn() {
   if (!name || !password) { msg('Gib Name und Passwort ein.'); return; }
   msg('Anmeldung läuft ...');
   const { data, error } = await sb.functions.invoke('login-by-name', { body: { name, password } });
-  if (error || !data || !data.access_token) { msg('Name oder Passwort falsch.'); return; }
+  if (error || !data || !data.access_token) { msg(error && error.context && error.context.status === 429 ? 'Zu viele Versuche. Bitte warte 15 Minuten.' : 'Name oder Passwort falsch.'); return; }
   const { error: e2 } = await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
   if (e2) { msg(e2.message); return; }
   msg('');
@@ -453,8 +454,12 @@ sb.auth.onAuthStateChange((event, session) => {
 async function start(userId) {
   if (started) return;
   started = true;
-  const { data: prof, error } = await sb.from('profiles').select('id,name,role').eq('id', userId).single();
+  const { data: prof, error } = await sb.from('profiles').select('id,name,role,active,removed_at').eq('id', userId).single();
   if (error || !prof) { msg('Dein Konto hat noch kein Profil. Sprich mit dem Admin.'); await sb.auth.signOut(); return; }
+  if (!prof.active) {
+    const why = prof.removed_at ? 'Dein Konto wurde deaktiviert.' : 'Dein Konto ist angelegt und wartet auf die Freigabe durch einen Admin.';
+    await sb.auth.signOut(); msg(why); return;
+  }
   me = { ...prof, name: capN(prof.name) };
   document.getElementById('login').hidden = true;
   document.getElementById('app').hidden = false;
@@ -582,7 +587,9 @@ function swapErr(error) {
   if (/not_open/.test(m)) return 'Diese Anfrage ist nicht mehr offen.';
   if (/no_shift/.test(m)) return 'Du hast an diesem Tag keine Schicht.';
   if (/own_request/.test(m)) return 'Das ist deine eigene Anfrage.';
-  if (/swap_one_open_per_day|duplicate/.test(m)) return 'Du hast für diesen Tag schon eine offene Anfrage.';
+  if (/too_many/.test(m)) return 'Zu viele Anfragen. Bitte versuche es morgen wieder.';
+  if (/past_day/.test(m)) return 'Dieser Tag liegt in der Vergangenheit.';
+  if (/swap_one_open_per_day|duplicate|already_requested/.test(m)) return 'Du hast für diesen Tag schon eine offene Anfrage.';
   return m;
 }
 
@@ -931,6 +938,7 @@ function render() {
   renderEvents();
   renderEvChips();
   renderClosing();
+  renderTeam();
   renderOpen();
   renderAdmin();
   renderTabbar();
@@ -1337,7 +1345,7 @@ function addExtraRow() {
 async function openClosing(key, loc) {
   if (!loc) loc = 'BLUES';
   const { data, error } = await sb.from('final_hours')
-    .select('profile_id,location_id,start_time,end_time,hourly_rate,cash').eq('day', key);
+    .select('profile_id,location_id,start_time,end_time,hourly_rate,cash,profiles!profile_id(name)').eq('day', key);
   if (error) { alert(error.message); return; }
   const gf = await sb.from('guest_final_hours').select('guest_id,name,location_id,start_time,end_time,hourly_rate').eq('day', key);
   const guestSaved = (gf.data || []).map(r => ({ pid: 'g:' + r.guest_id, name: capN(r.name), loc: r.location_id, start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), rate: Number(r.hourly_rate) }));
@@ -1348,7 +1356,7 @@ async function openClosing(key, loc) {
   const rows = (savedHere.length || guestHere.length)
     ? savedHere.map(r => ({
         pid: r.profile_id,
-        name: (people.find(p => p.id === r.profile_id) || {}).name || '?',
+        name: capN((r.profiles || {}).name || (people.find(p => p.id === r.profile_id) || {}).name || '?'),
         loc: r.location_id,
         start: r.start_time.slice(0, 5),
         end: r.end_time.slice(0, 5),
@@ -1700,6 +1708,48 @@ function renderClosing() {
     (recent.length ? recent.map(k => `<div class="prow2"><span class="grow"><b>${esc(fmtDay(k))}</b></span><span style="display:flex;gap:6px">${LOCS.filter(l => dayInfo(k).some(e => !e.open && e.loc === l)).map(l => `<button data-closing="${k}" data-loc="${l}" class="tag ${l}" style="border:0;padding:8px 12px;font-weight:700">${l}</button>`).join('')}</span></div>`).join('') : '<div class="empty">Keine Arbeitstage in den letzten 7 Tagen.</div>');
 }
 
+// Team (admin): freigeben, entfernen, wieder aktivieren
+let team = [];
+async function renderTeam() {
+  const box = document.getElementById('teamBox');
+  if (!box) return;
+  if (!me || !isAdmin()) { box.hidden = true; box.innerHTML = ''; return; }
+  const { data, error } = await sb.from('profiles').select('id,name,role,active,approved_at,removed_at').order('name');
+  if (error) return;
+  team = data || [];
+  const row = (p, buttons) => `<div class="prow2"><span class="grow"><b>${esc(capN(p.name))}</b>${p.role === 'admin' ? ' <span class="time">Admin</span>' : ''}</span><span style="display:flex;gap:6px">${buttons}</span></div>`;
+  const btn = (attr, id, text, cls) => `<button ${attr}="${id}" class="${cls}" style="width:auto">${text}</button>`;
+  const head = t => `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:14px">${t}</h3>`;
+  const waiting = team.filter(p => !p.active && !p.approved_at && !p.removed_at);
+  const active = team.filter(p => p.active);
+  const gone = team.filter(p => !p.active && (p.approved_at || p.removed_at));
+  box.innerHTML = '<h3 style="margin:0 0 6px">Team</h3>' +
+    (waiting.length ? head('Wartet auf Freigabe') + waiting.map(p => row(p, btn('data-approve', p.id, 'Freigeben', 'primary') + btn('data-remove', p.id, 'Ablehnen', 'danger'))).join('') : '') +
+    head('Aktiv') + active.map(p => row(p, p.role === 'admin' ? '' : btn('data-remove', p.id, 'Entfernen', 'danger'))).join('') +
+    (gone.length ? head('Ehemalige') + gone.map(p => row(p, btn('data-approve', p.id, 'Wieder aktivieren', ''))).join('') : '');
+  box.hidden = false;
+}
+async function approveUser(id) {
+  const p = team.find(x => x.id === id);
+  if (!p || !confirm(`${capN(p.name)} freigeben? Die Person kann dann die App nutzen.`)) return;
+  const { error } = await sb.rpc('admin_approve_user', { p_id: id });
+  if (error) { alert(error.message); return; }
+  await loadAll();
+  toast(`${capN(p.name)} freigegeben ✓`);
+}
+async function removeUser(id) {
+  const p = team.find(x => x.id === id);
+  if (!p) return;
+  const q = p.approved_at
+    ? `${capN(p.name)} entfernen?\n\nDie Person kann sich nicht mehr anmelden und zukünftige Schichten werden gelöscht. Vergangene Stunden und Abschlüsse bleiben gespeichert.`
+    : `Anmeldung von ${capN(p.name)} ablehnen und löschen?`;
+  if (!confirm(q)) return;
+  const { error } = await sb.rpc('admin_remove_user', { p_id: id });
+  if (error) { alert(error.message); return; }
+  await loadAll();
+  toast(p.approved_at ? `${capN(p.name)} entfernt` : 'Anmeldung abgelehnt');
+}
+
 // Verwaltung (admin): vagas abertas, fim do dia e reuniões
 function renderAdmin() {}
 
@@ -1825,6 +1875,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.create) { createShift(t.dataset.create); return; }
   if (t.dataset.absage) { requestCancel(t.dataset.absage, t.dataset.sid); return; }
   if (t.dataset.dellog) { if (isAdmin()) deleteHours(t.dataset.dellog); else requestCancel(t.dataset.dellog); return; }
+  if (t.dataset.approve) { approveUser(t.dataset.approve); return; }
+  if (t.dataset.remove) { removeUser(t.dataset.remove); return; }
   if (t.dataset.rejectcancel) { rejectCancel(t.dataset.rejectcancel); return; }
   if (t.dataset.confirmcancel) { confirmCancel(t.dataset.confirmcancel); return; }
   if (t.dataset.cancel) { cancelShift(t.dataset.cancel, t.dataset.key); return; }
