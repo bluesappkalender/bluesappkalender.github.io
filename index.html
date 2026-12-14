@@ -123,6 +123,44 @@ header .who{font-size:13px;color:var(--muted)}
 .sheet.closing{animation:sheetDown .32s cubic-bezier(.5,0,.75,.4) both;transform-origin:50% 100%}
 .backdrop.opening{animation:fadeIn .4s both}.backdrop.closing{animation:fadeOut .3s both}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:93vh;height:72vh;contain:paint;transition:height .35s cubic-bezier(.3,.8,.3,1);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--card);border-radius:24px 24px 0 0;z-index:21;padding:10px 18px calc(30px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.15);max-width:520px;margin:0 auto}
+.adminnav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:12px}
+.adminnav button{box-shadow:none;background:transparent;color:var(--muted);padding:10px 2px;font-size:13px;font-weight:700;border-radius:11px}
+.adminnav button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.adminnav .bdg{display:inline-block;min-width:16px;height:16px;line-height:16px;padding:0 4px;margin-left:5px;border-radius:8px;background:var(--danger);color:#fff;font-size:10px}
+.acc{padding-top:0!important;padding-bottom:0!important;margin-bottom:10px}
+.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:17px 0;font-weight:700;font-size:16px}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary::after{content:'›';font-size:24px;line-height:1;color:var(--muted);transition:transform .15s}
+.acc[open]>summary::after{transform:rotate(90deg)}
+.acc .accbody{padding-bottom:16px}
+.acc:has(#pushBox[hidden]){display:none}
+.fold{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.fold>summary{list-style:none;cursor:pointer;padding:13px 0;font-weight:700;color:var(--accent)}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:'＋ '}
+.fold[open]>summary::before{content:'－ '}
+.fold .foldbody{padding-bottom:12px}
+#closingRows .crow .row2{margin-top:6px!important}
+#closingRows .crow input[type=time],#closingRows .crow input[type=number]{padding:7px 10px}
+.clfoot{position:sticky;bottom:calc(-30px - env(safe-area-inset-bottom));z-index:2;background:var(--card);border-top:1px solid var(--line);margin:14px -18px calc(-30px - env(safe-area-inset-bottom));padding:10px 18px calc(12px + env(safe-area-inset-bottom))}
+.clfoot #cTotal{margin:0 0 8px!important}
+.clfoot .msg{margin:6px 0 0;min-height:0}
+.subtabs{display:flex;gap:8px;margin-bottom:12px}
+.subtabs button{flex:1;box-shadow:none;background:var(--card);border:1px solid var(--line);color:var(--muted);padding:8px 2px;border-radius:14px;font-size:12px;font-weight:700;line-height:1.3}
+.subtabs button b{display:block;font-size:20px;color:var(--ink)}
+.subtabs button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.subtabs button.on b{color:var(--accent)}
+.subtabs button.alert b{color:var(--danger)}
+.person{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.person:first-child{border-top:0}
+.person .ava{width:38px;height:38px;border-radius:19px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.person .pname{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .pname small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.person .pbtns{display:flex;gap:8px}
+.person .pbtns button{padding:8px 12px;font-size:14px}
+.person.wait .pbtns{flex-basis:100%}
+.person.wait .pbtns button{flex:1}
+header h1{white-space:nowrap}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
 .sh-title{font-size:24px;margin:0 0 4px;font-weight:700;text-transform:capitalize}
 .sub{font-size:15px;color:var(--muted);margin-bottom:14px}
@@ -159,6 +197,9 @@ header .who{font-size:13px;color:var(--muted)}
 .empty{color:var(--muted);font-size:15px;padding:6px 0}
 .login{max-width:420px;margin:30px auto}
 .login h2{margin:0 0 14px;font-size:20px}
+.authtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:16px}
+.authtabs button{box-shadow:none;background:transparent;color:var(--muted);padding:11px 2px;font-size:15px;font-weight:700;border-radius:11px}
+.authtabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .link{background:none;box-shadow:none;color:var(--accent);padding:6px 0;font-weight:600;text-align:left}
 /* Fundo por local: azul = BLUES, laranja = VFL (todas as linhas com etiqueta) */
 .pill:has(> .tag.BLUES),.prow2:has(> .tag.BLUES){background:rgba(10,132,255,.24);border:1px solid rgba(10,132,255,.55)}
@@ -180,20 +221,27 @@ header .who{font-size:13px;color:var(--muted)}
 <div id="ptr"><span id="ptrTxt">↓ Zum Aktualisieren ziehen</span></div>
 <div class="wrap">
   <section id="login" class="card login">
-    <h2>Anmelden</h2>
+    <div class="authtabs" id="authTabs"><button data-auth="signin" class="on">Anmelden</button><button data-auth="signup">Registrieren</button></div>
+    <h2 id="authTitle" hidden></h2>
     <div class="stack">
-      <label id="nameRow">Name<input id="name" autocomplete="username"></label>
+      <div id="oauth" class="stack">
+        <button id="oaGoogle" data-oauth="google" style="border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:10px"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.5 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.6 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7.1-10.1 7.1-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span id="oaGoogleTxt">Mit Google anmelden</span></button>
+        <p class="hint" style="text-align:center;margin:2px 0">oder</p>
+      </div>
+      <label id="nameRow"><span id="nameLbl">Name oder E-Mail</span><input id="name" autocomplete="username"></label>
       <label id="emailRow" hidden>E-Mail<input id="email" type="email" autocomplete="email"></label>
       <label id="pwRow">Passwort (mindestens 6 Zeichen)<input id="password" type="password" autocomplete="current-password"></label>
       <label id="pw2Row" hidden>Passwort wiederholen<input id="password2" type="password" autocomplete="new-password"></label>
       <button class="primary" id="mainBtn">Anmelden</button>
-      <button class="link" id="toggleMode">Noch kein Konto — Konto erstellen</button>
+      <button class="link" id="toggleMode" hidden>Zurück zur Anmeldung</button>
       <button class="link" id="forgot">Passwort vergessen</button>
     </div>
     <p class="msg" id="loginMsg"></p>
   </section>
 
   <section id="app" hidden>
+    <div class="adminnav" id="adminNav" hidden></div>
+    <div class="tab" id="tab-team" hidden><div class="card" id="teamBox" hidden></div></div>
     <div class="tab" id="tab-cal">
       <div class="card">
         <div class="calhead">
@@ -244,20 +292,21 @@ header .who{font-size:13px;color:var(--muted)}
     <div class="tab" id="tab-open" hidden><div id="swapBox" class="card" style="margin-bottom:14px" hidden></div><div class="card" id="openBox"></div></div>
     <div class="tab" id="tab-closing" hidden><div class="card" id="closeBox"></div></div>
     <div class="tab" id="tab-more" hidden>
-      <div id="pushBox" class="card" hidden></div>
-      <div class="card" style="margin-top:14px" id="feedBox">
+      <details class="card acc"><summary>Benachrichtigungen</summary><div class="accbody"><div id="pushBox" hidden></div></div></details>
+      <details class="card acc"><summary>Handy-Kalender</summary><div class="accbody">
+      <div id="feedBox">
         <h3 style="margin:0 0 6px">Kalender-Abo</h3>
         <p class="hint">Deine Schichten erscheinen automatisch im Kalender deines Handys (schreibgeschützt, Aktualisierung nach einiger Zeit).</p>
         <div id="feedBody"></div>
       </div>
-      <div class="card" style="margin-top:14px" id="calBox">
+      <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px" id="calBox">
         <h3 style="margin:0 0 6px">Kalender-Import (Test)</h3>
         <p class="hint">Füge den Link deines privaten Kalenders ein (iCloud, Google oder Outlook). Termine mit „Blues“ oder „VFL“ im Titel werden gefunden.</p>
         <input type="url" id="calUrl" placeholder="https://… oder webcal://…" autocomplete="off">
         <button class="primary" id="calSearch" style="margin-top:10px">Termine suchen</button>
         <div id="calRes" style="margin-top:12px"></div>
       </div>
-      <div class="card" style="margin-top:14px" id="teamBox" hidden></div>
+      </div></details>
       <div class="card" style="margin-top:14px"><button class="primary" id="logout2">Abmelden</button></div>
     </div>
   </section>
@@ -358,8 +407,13 @@ const val = id => document.getElementById(id).value;
 async function signIn() {
   const name = val('name').trim();
   const password = val('password');
-  if (!name || !password) { msg('Gib Name und Passwort ein.'); return; }
+  if (!name || !password) { msg('Gib Name oder E-Mail und Passwort ein.'); return; }
   msg('Anmeldung läuft ...');
+  if (name.includes('@')) {
+    const { error: e0 } = await sb.auth.signInWithPassword({ email: name, password });
+    msg(e0 ? 'E-Mail oder Passwort falsch.' : '');
+    return;
+  }
   const { data, error } = await sb.functions.invoke('login-by-name', { body: { name, password } });
   if (error || !data || !data.access_token) { msg(error && error.context && error.context.status === 429 ? 'Zu viele Versuche. Bitte warte 15 Minuten.' : 'Name oder Passwort falsch.'); return; }
   const { error: e2 } = await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
@@ -373,7 +427,8 @@ async function signUp() {
   const name = val('name').trim();
   const password = val('password');
   const password2 = val('password2');
-  if (!email || !name || !password || !password2) { msg('Bitte alle Felder ausfüllen.'); return; }
+  if (name.length < 2) { msg('Bitte gib zuerst deinen Vor- und Nachnamen ein.'); document.getElementById('name').focus(); return; }
+  if (!email || !password || !password2) { msg('Bitte alle Felder ausfüllen.'); return; }
   if (password.length < 6) { msg('Das Passwort muss mindestens 6 Zeichen haben.'); return; }
   if (password !== password2) { msg('Die beiden Passwörter stimmen nicht überein.'); return; }
   msg('Konto wird erstellt ...');
@@ -392,15 +447,23 @@ function setMode(m) {
   mode = m;
   const show = (id, on) => { document.getElementById(id).hidden = !on; };
   show('nameRow', m === 'signin' || m === 'signup');
+  // no registo o nome vem primeiro (é obrigatório também com o Google)
+  const nameRow = document.getElementById('nameRow'), oa = document.getElementById('oauth');
+  if (m === 'signup') oa.parentNode.insertBefore(nameRow, oa); else oa.parentNode.insertBefore(oa, nameRow);
+  document.getElementById('nameLbl').textContent = m === 'signup' ? 'Vor- und Nachname' : 'Name oder E-Mail';
+  showOAuth();
   show('emailRow', m === 'signup' || m === 'forgot');
   show('pwRow', m !== 'forgot');
   show('pw2Row', m === 'signup' || m === 'recovery');
-  show('toggleMode', m !== 'recovery');
+  show('toggleMode', m === 'forgot');
+  show('authTabs', m === 'signin' || m === 'signup');
+  show('authTitle', m === 'forgot' || m === 'recovery');
+  document.getElementById('authTitle').textContent = m === 'forgot' ? 'Passwort vergessen' : 'Neues Passwort';
+  document.querySelectorAll('#authTabs button').forEach(b => b.classList.toggle('on', b.dataset.auth === m));
+  document.getElementById('oaGoogleTxt').textContent = m === 'signup' ? 'Mit Google registrieren' : 'Mit Google anmelden';
   show('forgot', m === 'signin');
   document.getElementById('mainBtn').textContent =
-    { signin: 'Anmelden', signup: 'Konto erstellen', forgot: 'Link senden', recovery: 'Neues Passwort speichern' }[m];
-  document.getElementById('toggleMode').textContent =
-    m === 'signin' ? 'Noch kein Konto — Konto erstellen' : m === 'signup' ? 'Schon ein Konto — anmelden' : 'Zurück zur Anmeldung';
+    { signin: 'Anmelden', signup: 'Registrieren', forgot: 'Link senden', recovery: 'Neues Passwort speichern' }[m];
   msg('');
 }
 
@@ -433,9 +496,36 @@ document.getElementById('mainBtn').onclick = () => {
   else if (mode === 'forgot') sendReset();
   else signIn();
 };
+document.querySelectorAll('[data-auth]').forEach(b => b.onclick = e => { e.preventDefault(); setMode(b.dataset.auth); });
 document.getElementById('forgot').onclick = e => { e.preventDefault(); setMode('forgot'); };
-document.getElementById('toggleMode').onclick = e => { e.preventDefault(); setMode(mode === 'signin' ? 'signup' : 'signin'); };
+document.getElementById('toggleMode').onclick = e => { e.preventDefault(); setMode('signin'); };
 document.getElementById('logout2').onclick = () => document.getElementById('logout').onclick();
+// Botão Google: sempre visíveis; enquanto não estiverem ligados no Supabase mostram um aviso
+let oaOn = {};
+function showOAuth() { document.getElementById('oauth').hidden = !(mode === 'signin' || mode === 'signup'); }
+async function loadOAuth() {
+  try {
+    const c = window.SUPABASE_CONFIG;
+    oaOn = (await (await fetch(c.url + '/auth/v1/settings', { headers: { apikey: c.publishableKey } })).json()).external || {};
+  } catch (_) { /* sem rede */ }
+}
+showOAuth();
+loadOAuth();
+document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async e => {
+  e.preventDefault();
+  const provider = b.dataset.oauth;
+  localStorage.removeItem('pendingName');
+  if (mode === 'signup') {
+    const nm = val('name').trim();
+    if (nm.length < 2) { msg('Bitte gib zuerst deinen Vor- und Nachnamen ein.'); document.getElementById('name').focus(); return; }
+    localStorage.setItem('pendingName', nm);
+  }
+  if (!oaOn[provider]) await loadOAuth();
+  if (!oaOn[provider]) { msg(`Die Anmeldung mit Google ist noch nicht eingerichtet. Bitte nutze vorerst deine E-Mail.`); return; }
+  const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: 'https://vhososorio.github.io/blues-kalender/' } });
+  if (error) msg(error.message);
+});
+
 document.getElementById('logout').onclick = async () => { await removePushRow(); sb.auth.signOut(); };
 
 sb.auth.onAuthStateChange((event, session) => {
@@ -454,8 +544,23 @@ sb.auth.onAuthStateChange((event, session) => {
 async function start(userId) {
   if (started) return;
   started = true;
-  const { data: prof, error } = await sb.from('profiles').select('id,name,role,active,removed_at').eq('id', userId).single();
+  const { data: prof, error } = await sb.from('profiles').select('id,name,role,active,removed_at,name_confirmed').eq('id', userId).single();
   if (error || !prof) { msg('Dein Konto hat noch kein Profil. Sprich mit dem Admin.'); await sb.auth.signOut(); return; }
+  const typedName = localStorage.getItem('pendingName');
+  localStorage.removeItem('pendingName');
+  if (!prof.active && !prof.removed_at && prof.name_confirmed === false) {
+    // conta nova via Google: usa o nome escrito no registo; sem nome não fica registada
+    let err = 'Bitte gib zuerst deinen Namen ein und tippe dann auf „Mit Google registrieren“.';
+    if (typedName) {
+      const { error: e3 } = await sb.rpc('set_my_name', { p_name: typedName });
+      err = !e3 ? '' : /profiles_name_unique|duplicate/i.test(e3.message) ? 'Diesen Namen gibt es schon. Nimm z. B. den Nachnamen dazu.' : 'Bitte gib einen normalen Namen ein (ohne Sonderzeichen).';
+    }
+    await sb.auth.signOut();
+    setMode(err ? 'signup' : 'signin');
+    if (typedName && err) document.getElementById('name').value = typedName;
+    msg(err || 'Danke! Dein Konto wartet auf die Freigabe durch einen Admin.');
+    return;
+  }
   if (!prof.active) {
     const why = prof.removed_at ? 'Dein Konto wurde deaktiviert.' : 'Dein Konto ist angelegt und wartet auf die Freigabe durch einen Admin.';
     await sb.auth.signOut(); msg(why); return;
@@ -1309,7 +1414,7 @@ function closingRowHTML(r) {
       <label>Stundenlohn (€)<input type="number" class="cRate" min="0" step="0.5" value="${r.rate}"></label>
       <label>Ergebnis<div class="cOut" style="padding:11px 0;font-weight:600;color:var(--ink)"></div></label>
     </div>
-    ${cashOpt(r.pid, r.name) ? `<label style="display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:700"><input type="checkbox" class="cCash" ${r.cash ? 'checked' : ''} style="width:22px;height:22px;margin:0"> Cash (Betrag berechnen)</label>` : ''}</div>`;
+    ${cashOpt(r.pid, r.name) ? `<label style="display:flex;flex-direction:row;align-items:center;gap:10px;margin-top:10px;font-weight:700;color:var(--ink)"><input type="checkbox" class="cCash" ${r.cash ? 'checked' : ''} style="width:22px;height:22px;margin:0"> Cash (Betrag berechnen)</label>` : ''}</div>`;
 }
 
 function recalcClosing() {
@@ -1324,6 +1429,8 @@ function recalcClosing() {
     r.querySelector('.cOut').textContent = pays ? `${HRS(h)} Std. · ${EUR(h * rate)}` : `${HRS(h)} Std.`;
   });
   document.querySelectorAll('#closingExtras .xrow').forEach(r => { tx += parseFloat(r.querySelector('.xAmt').value) || 0; });
+  const xh = document.getElementById('xHead');
+  if (xh) xh.hidden = !document.querySelector('#closingExtras .xrow');
   const tot = document.getElementById('cTotal');
   if (tot) tot.innerHTML = `Gesamtbetrag: ${EUR(tp + tx)}<div style="font-weight:500;font-size:14px;color:var(--muted);margin-top:4px">${HRS(th)} Std. · Löhne ${EUR(tp)}${tx ? ` · Sonstiges ${EUR(tx)}` : ''}</div>`;
 }
@@ -1373,22 +1480,24 @@ async function openClosing(key, loc) {
     <h2 class="sh-title">Tagesabschluss <span class="tag ${loc}" style="vertical-align:middle">${loc}</span></h2>
     <div class="sub">${esc(title)} — echte Zeiten eintragen, die Stunden und der Betrag werden automatisch berechnet.</div>
     <div id="closingRows" class="stack">${rows.map(r => closingRowHTML({ cash: true, ...r })).join('')}</div>
-    <h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:16px">Sonstiges (manuell)</h3>
+    <h3 class="hint" id="xHead" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:16px">Sonstiges (manuell)</h3>
     <div id="closingExtras" class="stack">${extras.map(extraRowHTML).join('')}</div>
-    <div class="section"><h3>Manuell eintragen</h3>
+    <details class="fold"><summary>Manuell eintragen</summary><div class="foldbody">
       <p class="hint" style="margin:0 0 8px">Einfach schreiben, z. B. „DJ Tommy 250 €“ oder „Personalkosten 400“.</p>
       <div style="display:flex;gap:8px"><input type="text" id="xText" placeholder="Name Betrag" autocomplete="off" style="flex:1"><button data-addx="1" style="width:auto">Hinzufügen</button></div>
-    </div>
-    <div class="section"><h3>Person hinzufügen</h3>
+    </div></details>
+    <details class="fold"><summary>Person hinzufügen</summary><div class="foldbody">
       <div class="row2">
         <select id="cAddPerson">${people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
         <input type="hidden" id="cAddLoc" value="${loc}">
       </div>
       <button style="width:100%;margin-top:8px" data-addcrow="1">Hinzufügen</button>
-    </div>
-    <div id="cTotal" style="font-weight:700;font-size:17px;margin:18px 0 10px"></div>
-    <button class="primary" data-saveclosing="${key}" data-loc="${loc}">Abschluss ${loc} speichern</button>
-    <p class="msg" id="cMsg"></p>`);
+    </div></details>
+    <div class="clfoot">
+      <div id="cTotal" style="font-weight:700;font-size:17px"></div>
+      <button class="primary" data-saveclosing="${key}" data-loc="${loc}">Abschluss ${loc} speichern</button>
+      <p class="msg" id="cMsg"></p>
+    </div>`);
   recalcClosing();
 }
 
@@ -1512,7 +1621,7 @@ async function enablePush() {
 
 async function refreshPushBox() {
   const box = document.getElementById('pushBox');
-  const title = '<h3 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Handy-Benachrichtigungen</h3>';
+  const title = '';
   const show = html => { box.innerHTML = title + html; box.hidden = false; };
   if (!me || location.protocol !== 'https:') { box.hidden = true; return; }
   if (isIOS && !isStandalone) {
@@ -1617,29 +1726,43 @@ const TABICON = {
   plan: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.7-3.6 3.6-5.6 7.2-5.6s6.5 2 7.2 5.6"/></svg>',
   open: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>',
   event: '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7z"/></svg>',
+  manage: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',
   closing: '<svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12h6"/></svg>'
 };
 function tabList() {
   const t = [['cal', '', 'Kalender'], ['plan', '', 'Meine Schicht']];
   t.push(['open', '', 'Schicht offen']);
-  if (isAdmin()) { t.unshift(['event', '', 'Veranstaltung']); t.splice(2, 0, ['closing', '', 'Tagesabschluss']); }
+  if (isAdmin()) t.push(['manage', '', 'Verwaltung']);
   return t;
 }
+const ADMINTABS = [['event', 'Veranstaltung'], ['closing', 'Abschluss'], ['team', 'Team']];
+let adminSub = 'event';
+let waitingN = 0;
+function renderAdminNav() {
+  const nav = document.getElementById('adminNav');
+  nav.hidden = !(me && isAdmin() && ADMINTABS.some(x => x[0] === curTab));
+  nav.innerHTML = ADMINTABS.map(([k, lb]) => `<button data-tab="${k}" class="${k === curTab ? 'on' : ''}">${lb}${k === 'team' && waitingN ? `<span class="bdg">${waitingN}</span>` : ''}</button>`).join('');
+}
 function renderTabbar() {
+  renderAdminNav();
   const bar = document.getElementById('tabbar');
   bar.hidden = !me;
   if (!me) return;
   const swapN = swaps.filter(s => s.rid !== me.id).length;
   const openN = openSlots.reduce((a, o) => a + o.free, 0);
   bar.innerHTML = tabList().map(([k, ic, lb]) => {
-    const n = k === 'open' ? openN + swapN : 0;
-    return `<button data-tab="${k}" class="${k === curTab ? 'on' : ''}"><span class="ti">${TABICON[k] || ''}${n ? `<i class="bdg">${n}</i>` : ''}</span>${lb}</button>`;
+    const n = k === 'open' ? openN + swapN : k === 'manage' ? waitingN : 0;
+    const on = k === 'manage' ? ADMINTABS.some(x => x[0] === curTab) : k === curTab;
+    return `<button data-tab="${k}" class="${on ? 'on' : ''}"><span class="ti">${TABICON[k] || ''}${n ? `<i class="bdg">${n}</i>` : ''}</span>${lb}</button>`;
   }).join('');
 }
 function showTab(k) {
-  if (k !== 'more' && !tabList().some(t => t[0] === k)) k = 'cal';
+  if (k === 'manage') k = adminSub;
+  const sub = isAdmin() && ADMINTABS.some(x => x[0] === k);
+  if (sub) adminSub = k;
+  else if (k !== 'more' && !tabList().some(t => t[0] === k)) k = 'cal';
   curTab = k;
-  ['event', 'cal', 'closing', 'plan', 'open', 'more'].forEach(n => { document.getElementById('tab-' + n).hidden = n !== k; });
+  ['event', 'cal', 'closing', 'plan', 'open', 'more', 'team'].forEach(n => { document.getElementById('tab-' + n).hidden = n !== k; });
   document.querySelector('.wrap').scrollTop = 0;
   renderTabbar();
 }
@@ -1714,19 +1837,35 @@ async function renderTeam() {
   const box = document.getElementById('teamBox');
   if (!box) return;
   if (!me || !isAdmin()) { box.hidden = true; box.innerHTML = ''; return; }
-  const { data, error } = await sb.from('profiles').select('id,name,role,active,approved_at,removed_at').order('name');
+  const { data, error } = await sb.from('profiles').select('id,name,role,active,approved_at,removed_at,name_confirmed').order('name');
   if (error) return;
   team = data || [];
-  const row = (p, buttons) => `<div class="prow2"><span class="grow"><b>${esc(capN(p.name))}</b>${p.role === 'admin' ? ' <span class="time">Admin</span>' : ''}</span><span style="display:flex;gap:6px">${buttons}</span></div>`;
+  waitingN = team.filter(p => !p.active && !p.approved_at && !p.removed_at).length;
+  renderTabbar();
+  drawTeam();
+}
+let teamSub = null;
+function drawTeam() {
+  const box = document.getElementById('teamBox');
+  const groups = {
+    active: team.filter(p => p.active),
+    wait: team.filter(p => !p.active && !p.approved_at && !p.removed_at),
+    gone: team.filter(p => !p.active && (p.approved_at || p.removed_at))
+  };
+  const sub = teamSub || (groups.wait.length ? 'wait' : 'active');
+  const tabs = [['active', 'Aktiv'], ['wait', 'Neu'], ['gone', 'Ehemalige']].map(([k, lb]) =>
+    `<button data-teamsub="${k}" class="${k === sub ? 'on' : ''}${k === 'wait' && groups.wait.length ? ' alert' : ''}"><b>${groups[k].length}</b>${lb}</button>`).join('');
   const btn = (attr, id, text, cls) => `<button ${attr}="${id}" class="${cls}" style="width:auto">${text}</button>`;
-  const head = t => `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:14px">${t}</h3>`;
-  const waiting = team.filter(p => !p.active && !p.approved_at && !p.removed_at);
-  const active = team.filter(p => p.active);
-  const gone = team.filter(p => !p.active && (p.approved_at || p.removed_at));
-  box.innerHTML = '<h3 style="margin:0 0 6px">Team</h3>' +
-    (waiting.length ? head('Wartet auf Freigabe') + waiting.map(p => row(p, btn('data-approve', p.id, 'Freigeben', 'primary') + btn('data-remove', p.id, 'Ablehnen', 'danger'))).join('') : '') +
-    head('Aktiv') + active.map(p => row(p, p.role === 'admin' ? '' : btn('data-remove', p.id, 'Entfernen', 'danger'))).join('') +
-    (gone.length ? head('Ehemalige') + gone.map(p => row(p, btn('data-approve', p.id, 'Wieder aktivieren', ''))).join('') : '');
+  const row = p => {
+    const name = capN(p.name);
+    const info = sub === 'wait' ? (p.name_confirmed === false ? 'Name fehlt noch' : 'wartet auf Freigabe') : sub === 'gone' ? 'nicht mehr aktiv' : p.role === 'admin' ? 'Admin' : 'Mitarbeiter';
+    const buttons = sub === 'wait' ? btn('data-approve', p.id, 'Freigeben', 'primary') + btn('data-remove', p.id, 'Ablehnen', 'danger')
+      : sub === 'gone' ? btn('data-approve', p.id, 'Aktivieren', '')
+      : p.role === 'admin' ? '' : btn('data-remove', p.id, 'Entfernen', 'danger');
+    return `<div class="person ${sub}"><span class="ava">${esc(name.charAt(0))}</span><span class="pname">${esc(name)}<small>${info}</small></span>${buttons ? `<span class="pbtns">${buttons}</span>` : ''}</div>`;
+  };
+  const empty = { active: 'Noch niemand aktiv.', wait: 'Keine neuen Anmeldungen.', gone: 'Keine ehemaligen Mitarbeiter.' };
+  box.innerHTML = `<div class="subtabs">${tabs}</div><div>${groups[sub].length ? groups[sub].map(row).join('') : `<div class="empty">${empty[sub]}</div>`}</div>`;
   box.hidden = false;
 }
 async function approveUser(id) {
@@ -1875,6 +2014,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.create) { createShift(t.dataset.create); return; }
   if (t.dataset.absage) { requestCancel(t.dataset.absage, t.dataset.sid); return; }
   if (t.dataset.dellog) { if (isAdmin()) deleteHours(t.dataset.dellog); else requestCancel(t.dataset.dellog); return; }
+  if (t.dataset.teamsub) { teamSub = t.dataset.teamsub; drawTeam(); return; }
   if (t.dataset.approve) { approveUser(t.dataset.approve); return; }
   if (t.dataset.remove) { removeUser(t.dataset.remove); return; }
   if (t.dataset.rejectcancel) { rejectCancel(t.dataset.rejectcancel); return; }
