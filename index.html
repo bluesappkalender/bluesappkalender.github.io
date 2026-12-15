@@ -2092,12 +2092,21 @@ document.addEventListener('input', e => {
 (function () {
   const urlEl = document.getElementById('calUrl'), res = document.getElementById('calRes'), btn = document.getElementById('calSearch');
   if (!urlEl) return;
-  urlEl.value = localStorage.getItem('calUrl') || '';
-  let found = [];
+  let found = [], urlOwner = null;
+  // O link pertence à CONTA, não ao telemóvel (outra pessoa no mesmo aparelho não o vê nem importa)
+  const calKey = () => 'calUrl:' + me.id;
+  const myCalUrl = () => {
+    const old = localStorage.getItem('calUrl');
+    // link antigo (sem dono): só o admin o tinha gravado
+    if (old && isAdmin()) { localStorage.setItem(calKey(), old); localStorage.removeItem('calUrl'); }
+    return (localStorage.getItem(calKey()) || '').trim();
+  };
   // Automatisch beim Öffnen / Herunterziehen: neue Termine importieren
   window.calAutoSync = async () => {
-    const url = (localStorage.getItem('calUrl') || '').trim();
-    if (!url || !me) return;
+    if (!me) return;
+    const url = myCalUrl();
+    if (urlOwner !== me.id) { urlOwner = me.id; urlEl.value = url; res.innerHTML = ''; found = []; }
+    if (!url) return;
     try {
       const { data, error } = await sb.functions.invoke('sync-calendar', { body: { url } });
       if (error || !data || data.error) return;
@@ -2116,7 +2125,7 @@ document.addEventListener('input', e => {
   btn.addEventListener('click', async () => {
     const url = urlEl.value.trim();
     if (!url) { res.innerHTML = '<div class="empty">Bitte Link einfügen.</div>'; return; }
-    localStorage.setItem('calUrl', url);
+    localStorage.setItem(calKey(), url);
     res.innerHTML = '<div class="empty">Suche …</div>';
     const { data, error } = await sb.functions.invoke('sync-calendar', { body: { url } });
     let msg = error ? 'Fehler beim Lesen.' : (data && data.error);
