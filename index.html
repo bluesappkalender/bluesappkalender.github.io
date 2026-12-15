@@ -1795,7 +1795,8 @@ function renderPlan() {
       ${isAdmin() && e.sid ? `<button class="danger" style="width:auto;padding:8px 14px" data-cancel="${e.sid}" data-key="${e.day}">Schicht absagen</button>` : ''}
       ${!isAdmin() ? `<button class="danger" style="width:auto;padding:8px 14px" data-absage="${e.day}" data-sid="${e.sid || ''}">Absagen</button>` : (!e.sid ? `<button class="danger" style="width:auto;padding:8px 14px" data-dellog="${e.day}">Absagen</button>` : '')}</div>` : ''}</div>`;
   const up = all.filter(e => e.day >= today);
-  const past = all.filter(e => e.day < today).reverse().slice(0, 10);
+  // "Zuletzt": só o mês atual (as próximas aparecem todas)
+  const past = all.filter(e => e.day < today && e.day.slice(0, 7) === today.slice(0, 7)).reverse();
   box.innerHTML = `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink)">Kommende Schichten</h3>` +
     (up.length ? up.map(e => row(e, true)).join('') : '<div class="empty">Keine kommenden Schichten. Trage im Kalender deine Zeiten ein.</div>') +
     (past.length ? `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:18px">Zuletzt</h3>` + past.map(e => row(e, false)).join('') : '');
@@ -1850,12 +1851,9 @@ function renderClosing() {
   if (!me || !isAdmin() || !box) return;
   const keep = document.getElementById('clDay');
   const val = keep ? keep.value : iso(new Date());
-  const recent = [...Array(7)].map((_, i) => iso(addDays(new Date(), -i))).filter(k => dayInfo(k).some(e => !e.open));
   box.innerHTML = `<p class="hint">Am Ende des Tages: echte Zeiten eintragen, die Stunden und der Betrag werden berechnet.</p>
     <label>Tag wählen<input type="date" id="clDay" value="${val}"></label>
-    <div class="row2" style="margin-top:10px"><button class="primary" data-closepick="BLUES" style="background:var(--blues);color:#fff">Abschluss BLUES</button><button class="primary" data-closepick="VFL" style="background:var(--vfl);color:#fff">Abschluss VFL</button></div>
-    <h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:20px">Letzte Arbeitstage</h3>` +
-    (recent.length ? recent.map(k => `<div class="prow2"><span class="grow"><b>${esc(fmtDay(k))}</b></span><span style="display:flex;gap:6px">${LOCS.filter(l => dayInfo(k).some(e => !e.open && e.loc === l)).map(l => `<button data-closing="${k}" data-loc="${l}" class="tag ${l}" style="border:0;padding:8px 12px;font-weight:700">${l}</button>`).join('')}</span></div>`).join('') : '<div class="empty">Keine Arbeitstage in den letzten 7 Tagen.</div>');
+    <div class="row2" style="margin-top:10px"><button class="primary" data-closepick="BLUES" style="background:var(--blues);color:#fff">Abschluss BLUES</button><button class="primary" data-closepick="VFL" style="background:var(--vfl);color:#fff">Abschluss VFL</button></div>`;
 }
 
 // Team (admin): freigeben, entfernen, wieder aktivieren
