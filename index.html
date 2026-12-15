@@ -2019,10 +2019,9 @@ function openTeamEdit(id) {
   const d = document.createElement('div');
   d.id = 'teamEdit';
   d.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.55)';
-  d.innerHTML = `<div class="card" style="width:100%;max-width:340px;padding:18px"><h3 style="margin:0 0 4px">${esc(capN(p.name))}</h3>
+  d.innerHTML = `<div class="card" style="position:relative;width:100%;max-width:340px;padding:18px"><button data-closeedit="1" aria-label="Schließen" style="position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0;border-radius:17px;font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center">✕</button><h3 style="margin:0 0 4px;padding-right:40px">${esc(capN(p.name))}</h3>
     <div class="hint" style="margin-bottom:14px">${p.role === 'admin' ? 'Admin' : 'Mitarbeiter'}</div>
-    <div class="stack">${b('data-rename', 'Name ändern')}${p.id === me.id ? '' : b('data-role', p.role === 'admin' ? 'Kein Admin mehr' : 'Als Admin hinzufügen')}${p.role === 'admin' ? '' : `<button class="danger" data-remove="${p.id}" style="width:100%;padding:14px;font-size:16px">Entfernen</button>`}
-    <button data-closeedit="1" style="width:100%;padding:12px;background:transparent">Schließen</button></div></div>`;
+    <div class="stack">${b('data-rename', 'Name ändern')}${p.id === me.id ? '' : b('data-role', p.role === 'admin' ? 'Kein Admin mehr' : 'Als Admin hinzufügen')}${p.role === 'admin' ? '' : `<button class="danger" data-remove="${p.id}" style="width:100%;padding:14px;font-size:16px">Entfernen</button>`}</div></div>`;
   d.addEventListener('click', e => { if (e.target === d) closeTeamEdit(); });
   document.body.appendChild(d);
 }
