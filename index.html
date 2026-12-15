@@ -607,7 +607,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 });
 
 async function loadAll() {
-  { const cr = await sb.from('cancel_requests').select('profile_id,day'); cancelAll = (cr.data || []).map(x => x.profile_id + '|' + x.day); cancelReqs = (cr.data || []).filter(x => x.profile_id === me.id).map(x => x.day); }
+  { const cr = await sb.from('cancel_requests').select('profile_id,day,from_day,to_day'); cancelAll = (cr.data || []).map(x => x.profile_id + '|' + x.day); cancelReqs = (cr.data || []).filter(x => x.profile_id === me.id).flatMap(x => daysBetween(x.from_day || x.day, x.to_day || x.day)); }
   if (me && me.role !== 'admin') {
     const r = await sb.rpc('day_roster');
     roster = (r.data || []).map(x => ({ name: capN(x.name), loc: x.location_id, day: x.day, start: x.start_time.slice(0, 5), end: x.end_time.slice(0, 5), oe: !!x.open_end, pid: x.profile_id, open: false, sid: x.shift_id || '' }));
@@ -902,10 +902,6 @@ function syncSlots(needId = 'fNeeded', boxId = 'slotRows') {
   const defStart = (wd === 0 || wd === 6) ? '15:00' : '17:00';
   const last = old[old.length - 1] || { start: evT || defStart, end: '04:00', oe: true, pid: '' };
   box.innerHTML = [...Array(n)].map((_, i) => slotRowHTML(i, old[i] || { start: last.start, end: last.end, oe: last.oe, pid: '' }, boxId.includes('-') ? boxId.split('-')[1] : (boxId === 'evSlotRows' ? evLoc : ''))).join('');
-  if (needId.startsWith('fNeeded')) {
-    const total = LOCS.reduce((a, l) => a + (parseInt((document.getElementById('fNeeded-' + l) || {}).value, 10) || 0), 0);
-    const cr = document.getElementById('createRow'); if (cr) cr.hidden = total === 0;
-  }
 }
 
 // Cria 1 turno por linha (e atribui a pessoa, se escolhida). Devolve true se correu tudo bem.
@@ -954,19 +950,24 @@ function checkSlotRows(rows) {
 }
 
 async function createShift(key) {
-  const groups = LOCS.map(l => ({ loc: l, rows: readSlotRows('slotRows-' + l), title: (document.getElementById('fTitle-' + l).value || '').trim() })).filter(g => g.rows.length);
-  if (!groups.length) { alert('Bitte zuerst die Anzahl der Personen wählen.'); return; }
+  const groups = LOCS.map(l => ({ loc: l, rows: readSlotRows('slotRows-' + l), title: (document.getElementById('fTitle-' + l).value || '').trim() })).filter(g => g.rows.length || g.title);
+  if (!groups.length) { alert('Bitte einen Namen eingeben oder die Anzahl der Personen wählen.'); return; }
   const all = groups.flatMap(g => g.rows);
   if (!checkSlotRows(all)) return;
   const notifyAll = document.getElementById('fNotifyAll').checked;
   for (const g of groups) {
+    // Com nome = também é Veranstaltung (aparece no calendário, mesmo com 0 pessoas)
+    if (g.title && !events.some(v => v.day === key && v.location_id === g.loc && (v.title || '').toLowerCase() === g.title.toLowerCase())) {
+      const { error } = await sb.from('events').insert({ day: key, title: g.title, location_id: g.loc, start_time: g.rows.length ? g.rows[0].start : null, created_by: me.id });
+      if (error) { alert(error.message); await loadAll(); return; }
+      await rememberTitle(g.title);
+    }
     const ok = await makeShifts(key, g.loc, g.rows, notifyAll, g.title, g.title);
     if (!ok) return;
   }
-  const total = all.length;
   await loadAll();
   openDay(key);
-  toast('Schicht erstellt ✓');
+  toast(all.length ? 'Schicht erstellt ✓' : 'Veranstaltung gespeichert ✓');
 }
 
 // Trabalhador (ou admin) assume um lugar aberto
@@ -1195,7 +1196,7 @@ function dayHTML(key) {
         <label style="margin-top:10px">Benötigte Personen im ${l}<select id="fNeeded-${l}">${[...Array(26).keys()].map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>
         <div id="slotRows-${l}" class="stack" style="margin-top:10px"></div>
       </div>`).join('')}
-      <div id="createRow" class="stack" hidden>
+      <div id="createRow" class="stack">
         <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fNotifyAll" checked style="width:auto;height:auto"> Alle Mitarbeiter benachrichtigen</label>
         <button class="primary" data-create="${key}">Schicht erstellen</button>
       </div>
@@ -1880,7 +1881,28 @@ function renderOpen() {
   const today = iso(new Date());
   const keep = openSlots.filter(o => o.day >= today);
   box.innerHTML = `<p class="hint">Freie Schichten. Tippe auf „Übernehmen“, dann gehört die Schicht dir.</p>` +
-    (keep.length ? openRowsHTML() : (swaps.length ? '' : '<div class="empty">Zurzeit sind keine Schichten offen.</div>'));
+    (keep.length ? openRowsHTML() : (swaps.length ? '' : '<div class="empty">Zurzeit sind keine Schichten offen.</div>')) +
+    (isAdmin() && keep.length ? remindHTML(keep) : '');
+}
+
+// Admin: lembrar quem não trabalha nesse dia de que ainda há turnos abertos
+function remindHTML(slots) {
+  const days = [...new Set(slots.map(o => o.day))].sort();
+  return `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:20px">Team erinnern</h3>
+    <p class="hint">Alle, die an dem Tag noch nicht arbeiten, bekommen eine Nachricht.</p>` +
+    days.map(d => `<div class="prow2"><span class="grow"><b>${esc(fmtDay(d))}</b></span><button class="primary" style="width:auto" data-remind="${d}">🔔 Erinnern</button></div>`).join('');
+}
+async function remindOpen(day) {
+  if (!confirm(`Alle erinnern, die am ${fmtDay(day)} noch nicht arbeiten?`)) return;
+  const { data, error } = await sb.rpc('remind_open_shifts', { p_day: day });
+  if (error) {
+    const t = error.message || '';
+    alert(t.includes('too_soon') ? 'Für diesen Tag wurde gerade erst erinnert. Bitte in ein paar Stunden noch einmal.'
+      : t.includes('nothing_open') ? 'Für diesen Tag ist nichts mehr offen.' : t);
+    return;
+  }
+  await refreshNotifs();
+  toast(data ? `${data} ${data === 1 ? 'Person' : 'Personen'} erinnert ✓` : 'Alle arbeiten an dem Tag schon.');
 }
 
 // Tagesabschluss (admin): escolher um dia e abrir o fim do dia
@@ -2090,10 +2112,13 @@ document.addEventListener('click', async e => {
   if (t.dataset.del) { deleteHours(t.dataset.del); return; }
   if (t.dataset.av) { setAvail(t.dataset.key, t.dataset.av); return; }
   if (t.dataset.create) { createShift(t.dataset.create); return; }
+  if (t.dataset.abskind) { pickAbsKind(t.dataset.abskind); return; }
+  if (t.dataset.abssend) { sendCancel(t.dataset.abssend, t.dataset.sid); return; }
   if (t.dataset.absage) { requestCancel(t.dataset.absage, t.dataset.sid); return; }
   if (t.dataset.dellog) { if (isAdmin()) deleteHours(t.dataset.dellog); else requestCancel(t.dataset.dellog); return; }
   if (t.dataset.teamsub) { teamSub = t.dataset.teamsub; drawTeam(); return; }
   if (t.dataset.approve) { approveUser(t.dataset.approve); return; }
+  if (t.dataset.remind) { remindOpen(t.dataset.remind); return; }
   if (t.dataset.signupok) { decideSignup(t.dataset.signupok, true); return; }
   if (t.dataset.signupno) { decideSignup(t.dataset.signupno, false); return; }
   if (t.dataset.remove) { removeUser(t.dataset.remove); return; }
@@ -2462,21 +2487,48 @@ document.addEventListener('change', e => {
 });
 
 // ----- Storno: o trabalhador pede, o admin confirma -----
-async function requestCancel(key, sid) {
-  const my = logs.find(l => l.day === key && l.pid === me.id) ||
-    (shifts.filter(x => x.day === key && x.people.some(p => p.pid === me.id)).map(x => ({ loc: x.loc, start: x.start, end: x.end, oe: x.oe }))[0]);
+const daysBetween = (a, b) => { const out = []; for (let d = parseKey(a); iso(d) <= b && out.length < 100; d = addDays(d, 1)) out.push(iso(d)); return out; };
+let absKind = '';
+function requestCancel(key, sid) {
+  const my = logs.find(l => l.day === key && l.pid === me.id) || shifts.find(x => x.day === key && x.people.some(p => p.pid === me.id));
   if (!my) return;
   if (!sid) { const sh = shifts.find(x => x.day === key && x.people.some(p => p.pid === me.id) && !logs.some(l => l.day === key && l.pid === me.id)); if (sh) sid = sh.id; }
   if (cancelReqs.includes(key)) { toast('Du hast schon abgesagt – warte auf die Admins.'); return; }
-  const reason = prompt('Grund für die Absage:\n(Die Admins müssen die Absage bestätigen.)');
-  if (reason === null) return;
-  if (!reason.trim()) { alert('Bitte gib einen Grund an.'); return; }
-  const { error } = await sb.rpc('request_cancel', { p_day: key, p_sid: sid || null, p_reason: reason.trim() });
-  if (error) { alert('Die Absage konnte nicht gesendet werden: ' + error.message); return; }
-  cancelReqs.push(key);
+  absKind = ''; openedDay = null;
+  openSheet(`<div class="grab"></div><h2 class="sh-title">Schicht absagen</h2><div class="section"><div class="stack">
+    <p class="hint" style="margin:0">${esc(fmtDay(key))} – Warum kannst du nicht?</p>
+    <div style="display:flex;gap:8px">${[['krank', 'Krank'], ['trauer', 'Trauerfall'], ['other', 'Sonstiges']].map(([k, l]) => `<button class="ghost" style="flex:1" data-abskind="${k}">${l}</button>`).join('')}</div>
+    <div id="absRange" class="stack" hidden><b id="absQ"></b>
+      <div class="row2"><label>Von<input type="date" id="absFrom" value="${key}" max="${key}"></label><label>Bis<input type="date" id="absTo" value="${key}" min="${key}"></label></div></div>
+    <label id="absTextWrap" hidden>Grund<textarea id="absText" rows="3" maxlength="400" style="width:100%;border-radius:12px;padding:11px 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit"></textarea></label>
+    <p class="hint" style="margin:0">Die Admins müssen die Absage bestätigen. Nur sie sehen den Grund.</p>
+    <button class="primary" id="absSend" data-abssend="${key}" data-sid="${sid || ''}" hidden>Absage senden</button>
+  </div></div>`);
+}
+function pickAbsKind(k) {
+  absKind = k;
+  document.querySelectorAll('[data-abskind]').forEach(b => b.className = b.dataset.abskind === k ? 'primary' : 'ghost');
+  document.getElementById('absRange').hidden = k === 'other';
+  document.getElementById('absTextWrap').hidden = k !== 'other';
+  document.getElementById('absQ').textContent = k === 'krank' ? 'Wie lange bist du krankgeschrieben?' : 'Wie lange fällst du aus?';
+  document.getElementById('absSend').hidden = false;
+}
+async function sendCancel(key, sid) {
+  const other = absKind === 'other';
+  const reason = other ? document.getElementById('absText').value.trim() : '';
+  const from = other ? key : document.getElementById('absFrom').value, to = other ? key : document.getElementById('absTo').value;
+  if (other && !reason) { alert('Bitte gib einen Grund an.'); return; }
+  if (!from || !to || from > key || to < key) { alert('Bitte den Zeitraum prüfen: der Tag der Schicht muss dazugehören.'); return; }
+  const { error } = await sb.rpc('request_cancel', { p_day: key, p_sid: sid || null, p_reason: reason, p_kind: absKind, p_from: from, p_to: to });
+  if (error) {
+    const t = error.message || '';
+    alert(t.includes('range_invalid') ? 'Der Zeitraum ist zu lang (höchstens 3 Monate).' : 'Die Absage konnte nicht gesendet werden: ' + t);
+    return;
+  }
+  cancelReqs.push(...daysBetween(from, to));
+  closeSheet();
   toast('Absage gesendet ✓ – ein Admin muss bestätigen');
   render();
-  if (!document.getElementById('sheet').hidden) openDay(key, true);
 }
 async function rejectCancel(nid) {
   const n = notifs.find(x => x.id === nid);
@@ -2502,16 +2554,15 @@ async function confirmCancel(nid) {
   const sh = sid ? shifts.find(x => x.id === sid && x.people.some(p => p.pid === pid)) : null;
   const en = lg || (sh && { name: (sh.people.find(p => p.pid === pid) || {}).name, loc: sh.loc, start: sh.start, end: sh.end, oe: sh.oe });
   if (!en) { await loadAll(); openNotifs(); return; }
-  if (!confirm(`${capN(en.name || '')}: Termin am ${whenDay(day)} absagen?`)) return;
-  let error;
-  if (lg) ({ error } = await sb.rpc('admin_delete_log', { p_day: day, p_profile: pid }));
-  if (!error && sh) ({ error } = await sb.from('shift_assignments').delete().eq('shift_id', sid).eq('profile_id', pid));
+  const from = n.claim.from || day, to = n.claim.to || day;
+  const what = to > from ? `alle Schichten vom ${whenDay(from)} bis ${whenDay(to)}` : `Termin am ${whenDay(day)}`;
+  if (!confirm(`${capN(en.name || '')}: ${what} absagen?\n\nDie Schichten werden wieder offen.`)) return;
+  const { data: released, error } = await sb.rpc('admin_confirm_cancel', { p_profile: pid, p_day: day, p_from: from, p_to: to });
   if (error) { alert(error.message); return; }
-  await sb.from('cancel_requests').delete().eq('profile_id', pid).eq('day', day);
   await notify([pid], `Deine Absage bei ${en.loc} wurde bestätigt`, whenTxt(day, en));
   await loadAll();
   openNotifs();
-  toast('Absage bestätigt ✓');
+  toast(`Absage bestätigt ✓ – ${released} ${released === 1 ? 'Schicht' : 'Schichten'} offen`);
 }
 </script>
 </body>
