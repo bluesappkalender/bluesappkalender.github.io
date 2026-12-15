@@ -303,6 +303,16 @@ body.booting #login,body.booting #app,body.booting #tabbar{visibility:hidden}
 #splash{display:none}
 body.booting #splash{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;z-index:70;pointer-events:none}
 #splash img{width:84px;height:84px;border-radius:21px;opacity:.9}
+/* P126: botão ⓘ + tutorial curto */
+.infohead{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.infohead h3{margin:0!important}
+button.infoi{width:24px;height:24px;min-width:24px;padding:0;border-radius:12px;font-size:14px;font-weight:700;font-style:italic;font-family:Georgia,serif;line-height:1;display:inline-flex;align-items:center;justify-content:center;background:var(--soft);color:var(--ink);box-shadow:none}
+.infobox{margin:6px 0 12px;padding:12px 14px;border-radius:16px;background:var(--soft);font-size:14px;line-height:1.45}
+.infobox b.t{display:block;margin:8px 0 4px}
+.infobox b.t:first-child{margin-top:0}
+.infobox ol{margin:0;padding-left:20px}
+.infobox li{margin:3px 0}
+.infobox p{margin:8px 0 0;color:var(--muted);font-size:13px}
 </style>
 </head>
 <body class="booting">
@@ -393,12 +403,24 @@ body.booting #splash{display:flex;position:fixed;inset:0;align-items:center;just
       <details class="card acc"><summary>Benachrichtigungen</summary><div class="accbody"><div id="pushBox" hidden></div></div></details>
       <details class="card acc"><summary>Handy-Kalender</summary><div class="accbody">
       <div id="feedBox">
-        <h3 style="margin:0 0 6px">Kalender-Abo</h3>
+        <div class="infohead"><h3>Kalender-Abo</h3><button class="infoi" data-info="feed" aria-label="Anleitung">i</button></div>
+        <div class="infobox" id="info-feed" hidden>
+          <b class="t">iPhone</b>
+          <ol><li>Tippe auf „Mit Kalender verbinden“.</li><li>Tippe auf „Im Kalender abonnieren“.</li><li>Bestätige mit „Abonnieren“. Fertig – deine Schichten stehen in der Kalender-App.</li></ol>
+          <b class="t">Android</b>
+          <ol><li>Tippe auf „Mit Kalender verbinden“, dann auf „Link kopieren“.</li><li>Öffne am Computer calendar.google.com.</li><li>Links bei „Weitere Kalender“ auf + → „Per URL“.</li><li>Link einfügen → „Kalender hinzufügen“. Danach siehst du ihn auch in der Google-Kalender-App.</li></ol>
+          <p>Der Link ist nur für dich. Nicht weitergeben. Neue Schichten erscheinen nach einiger Zeit.</p>
+        </div>
         <p class="hint">Deine Schichten erscheinen automatisch im Kalender deines Handys (schreibgeschützt, Aktualisierung nach einiger Zeit).</p>
         <div id="feedBody"></div>
       </div>
       <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px" id="calBox">
-        <h3 style="margin:0 0 6px">Kalender-Import (Test)</h3>
+        <div class="infohead"><h3>Kalender-Import (Test)</h3><button class="infoi" data-info="imp" aria-label="Anleitung">i</button></div>
+        <div class="infobox" id="info-imp" hidden>
+          <b class="t">So geht's</b>
+          <ol><li>Öffne deinen privaten Kalender am Computer (iCloud, Google oder Outlook).</li><li>Hole dir den geheimen iCal-Link:<br>• Google: Einstellungen des Kalenders → „Geheime Adresse im iCal-Format“<br>• iCloud: Kalender teilen → „Öffentlicher Kalender“ → Link kopieren<br>• Outlook: Einstellungen → Kalender → Freigegebene Kalender → Veröffentlichen → ICS-Link</li><li>Schick dir den Link aufs Handy und füge ihn hier ein.</li><li>Tippe auf „Termine suchen“.</li><li>Tippe auf „Diese Termine importieren“.</li></ol>
+          <p>Es werden nur Termine mit „Blues“ oder „VFL“ im Titel gefunden. Danach werden neue Termine beim Öffnen der App automatisch übernommen. Der Link ist geheim – gib ihn nicht weiter.</p>
+        </div>
         <p class="hint">Füge den Link deines privaten Kalenders ein (iCloud, Google oder Outlook). Termine mit „Blues“ oder „VFL“ im Titel werden gefunden.</p>
         <input type="url" id="calUrl" placeholder="https://… oder webcal://…" autocomplete="off">
         <button class="primary" id="calSearch" style="margin-top:10px">Termine suchen</button>
@@ -2210,6 +2232,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.signupok) { decideSignup(t.dataset.signupok, true); return; }
   if (t.dataset.signupno) { decideSignup(t.dataset.signupno, false); return; }
   if (t.dataset.remove) { closeTeamEdit(); removeUser(t.dataset.remove); return; }
+  if (t.dataset.info) { const bx = document.getElementById('info-' + t.dataset.info); if (bx) bx.hidden = !bx.hidden; return; }
   if (t.dataset.teamedit) { openTeamEdit(t.dataset.teamedit); return; }
   if (t.dataset.closeedit) { closeTeamEdit(); return; }
   if (t.dataset.rename) { closeTeamEdit(); renameUser(t.dataset.rename); return; }
