@@ -102,6 +102,7 @@ header .who{font-size:13px;color:var(--muted)}
 .d.out{color:var(--muted);opacity:.4}
 .d.sel{background:var(--soft)}
 .n{width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center}
+.n.red{color:#ff453a;font-weight:700}
 .n.today{background:var(--accent);color:#fff;font-weight:700}
 .dots{display:flex;gap:3px;height:6px;align-items:center}
 .dot{width:5px;height:5px;border-radius:50%;display:inline-block}
@@ -324,6 +325,20 @@ header h1{white-space:nowrap}
 <script>
 const LOCS = ['BLUES', 'VFL'];
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+// Gesetzliche Feiertage in Nordrhein-Westfalen
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+function isHoliday(d) {
+  const md = `${d.getMonth() + 1}-${d.getDate()}`;
+  if (['1-1', '5-1', '10-3', '11-1', '12-25', '12-26'].includes(md)) return true;
+  const e = easter(d.getFullYear());
+  // Karfreitag, Ostermontag, Christi Himmelfahrt, Pfingstmontag, Fronleichnam
+  return [-2, 1, 39, 50, 60].some(n => new Date(e.getFullYear(), e.getMonth(), e.getDate() + n).toDateString() === d.toDateString());
+}
+const isRedDay = d => d.getDay() === 0 || isHoliday(d);
 
 window.addEventListener('error', e => {
   const m = document.getElementById('loginMsg');
@@ -640,6 +655,7 @@ async function loadAll() {
     oe: !!r.open_end
   }));
   myAvail = Object.fromEntries((av.data || []).map(r => [r.day, r.status]));
+  signups = isAdmin() ? ((await sb.from('profiles').select('id,name,active,approved_at,removed_at')).data || []) : [];
   notifs = nt.data || [];
   await loadSwapStatus();
   events = ev.data || [];
@@ -1030,7 +1046,7 @@ function render() {
     const hasOpen = info.some(e => e.open);
     const cls = ['d', d.getMonth() !== cur.getMonth() ? 'out' : '', key === selected ? 'sel' : ''].join(' ');
     cells += `<div class="${cls}" data-day="${key}">
-      <span class="n ${key === today ? 'today' : ''}">${d.getDate()}</span>
+      <span class="n ${key === today ? 'today' : ''}${isRedDay(d) ? ' red' : ''}">${d.getDate()}</span>
       <div class="dots">${locs.map(l => `<i class="dot ${l}"></i>`).join('')}${hasOpen ? '<i class="dot open"></i>' : ''}${meetings.some(m => m.day === key) ? '<i class="dot meet"></i>' : ''}${events.some(v => v.day === key && !/bingo/i.test(v.title || '')) ? '<i class="dot ev"></i>' : ''}${events.some(v => v.day === key && /bingo/i.test(v.title || '')) ? '<i class="dot bingo"></i>' : ''}</div>
     </div>`;
   }
@@ -1293,8 +1309,16 @@ function notifKind(title) {
 function claimMatches(c) {
   return openSlots.filter(o => o.day === c.day && o.loc === c.loc && o.start === c.start && o.end === c.end && !!o.oe === !!c.oe && o.free > 0);
 }
+let signups = [];
 function claimBtnHTML(n) {
   const c = n.claim;
+  if (c.signup) {
+    if (!isAdmin()) return '';
+    const p = signups.find(x => x.id === c.signup);
+    if (!p || p.removed_at) return '<div style="color:var(--muted);margin-top:8px">Nicht mehr offen.</div>';
+    if (p.approved_at || p.active) return '<div style="color:var(--ok);font-weight:700;margin-top:8px">✓ Angenommen</div>';
+    return `<div style="margin-top:8px;font-weight:700">${esc(capN(p.name))}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="primary" style="flex:1;background:#30d158;color:#04210d" data-signupok="${p.id}">Annehmen</button><button class="danger" style="flex:1" data-signupno="${p.id}">Ablehnen</button></div>`;
+  }
   if (c.cancel) {
     if (!isAdmin()) return '';
     const still = logs.some(l => l.day === c.day && l.pid === c.pid) || (c.sid && shifts.some(x => x.id === c.sid && x.people.some(p => p.pid === c.pid)));
@@ -1877,6 +1901,18 @@ async function approveUser(id) {
   await loadAll();
   toast(`${capN(p.name)} freigegeben ✓`);
 }
+// Annehmen / Ablehnen direto na notificação
+async function decideSignup(id, ok) {
+  const p = signups.find(x => x.id === id);
+  if (!p) return;
+  const name = capN(p.name);
+  if (!confirm(ok ? `${name} annehmen? Die Person kann dann die App nutzen.` : `Anmeldung von ${name} ablehnen und löschen?`)) return;
+  const { error } = await sb.rpc(ok ? 'admin_approve_user' : 'admin_remove_user', { p_id: id });
+  if (error) { alert(error.message); return; }
+  await loadAll();
+  openNotifs();
+  toast(ok ? `${name} angenommen ✓` : 'Anmeldung abgelehnt');
+}
 async function removeUser(id) {
   const p = team.find(x => x.id === id);
   if (!p) return;
@@ -2017,6 +2053,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.dellog) { if (isAdmin()) deleteHours(t.dataset.dellog); else requestCancel(t.dataset.dellog); return; }
   if (t.dataset.teamsub) { teamSub = t.dataset.teamsub; drawTeam(); return; }
   if (t.dataset.approve) { approveUser(t.dataset.approve); return; }
+  if (t.dataset.signupok) { decideSignup(t.dataset.signupok, true); return; }
+  if (t.dataset.signupno) { decideSignup(t.dataset.signupno, false); return; }
   if (t.dataset.remove) { removeUser(t.dataset.remove); return; }
   if (t.dataset.rejectcancel) { rejectCancel(t.dataset.rejectcancel); return; }
   if (t.dataset.confirmcancel) { confirmCancel(t.dataset.confirmcancel); return; }
