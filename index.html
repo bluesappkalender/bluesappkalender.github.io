@@ -1471,40 +1471,21 @@ function extraRowHTML(x) {
     <label style="margin-top:8px">Betrag (€)<input type="number" class="xAmt" step="0.5" value="${x.amount}"></label></div>`;
 }
 function addExtraRow() {
-  const el = document.getElementById('xText');
-  const txt = (el.value || '').trim();
-  const m = txt.match(/^(.*?)[\s:]*(-?\d+(?:[.,]\d+)?)\s*(?:€|eur|euro)?\s*$/i);
-  if (!m || !m[1].trim()) { alert('Bitte so schreiben: Name und Betrag, z. B. „DJ Tommy 250 €“.'); return; }
-  document.getElementById('closingExtras').insertAdjacentHTML('beforeend', extraRowHTML({ label: cap(m[1].trim()), amount: parseFloat(m[2].replace(',', '.')) }));
-  el.value = '';
+  const nameEl = document.getElementById('xName'), sumEl = document.getElementById('xSum');
+  const name = (nameEl.value || '').trim();
+  const sum = (sumEl.value || '').replace(/[€\s]/g, '').replace(',', '.');
+  if (!name || !/^-?\d+(\.\d+)?$/.test(sum)) { alert('Bitte Name und Betrag eintragen.'); return; }
+  document.getElementById('closingExtras').insertAdjacentHTML('beforeend', extraRowHTML({ label: cap(name), amount: parseFloat(sum) }));
+  nameEl.value = ''; sumEl.value = '';
   recalcClosing();
 }
 
-async function openClosing(key, loc) {
+function openClosing(key, loc) {
   if (!loc) loc = 'BLUES';
-  const { data, error } = await sb.from('final_hours')
-    .select('profile_id,location_id,start_time,end_time,hourly_rate,cash,profiles!profile_id(name)').eq('day', key);
-  if (error) { alert(error.message); return; }
-  const gf = await sb.from('guest_final_hours').select('guest_id,name,location_id,start_time,end_time,hourly_rate').eq('day', key);
-  const guestSaved = (gf.data || []).map(r => ({ pid: 'g:' + r.guest_id, name: capN(r.name), loc: r.location_id, start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), rate: Number(r.hourly_rate) }));
-  const ex = await sb.from('closing_extras').select('label,amount').eq('day', key).eq('location_id', loc).order('created_at');
-  const extras = (ex.data || []).map(x => ({ label: x.label, amount: Number(x.amount) }));
-  const savedHere = (data || []).filter(r => r.location_id === loc);
-  const guestHere = guestSaved.filter(r => r.loc === loc);
-  const rows = (savedHere.length || guestHere.length)
-    ? savedHere.map(r => ({
-        pid: r.profile_id,
-        name: capN((r.profiles || {}).name || (people.find(p => p.id === r.profile_id) || {}).name || '?'),
-        loc: r.location_id,
-        start: r.start_time.slice(0, 5),
-        end: r.end_time.slice(0, 5),
-        rate: Number(r.hourly_rate),
-        cash: r.cash !== false
-      })).concat(guestHere)
-    // ainda sem abrir o fim do dia: sugere quem estava escalado ou registou horas
-    : dayInfo(key).filter(e => !e.open && e.pid && e.loc === loc).map(e => ({
-        pid: e.pid, name: e.name, loc: e.loc, start: e.start, end: '', rate: rateFor(e.name), cash: !cashOpt(e.pid, e.name)
-      }));
+  // Nur Rechner: nichts wird gelesen oder gespeichert. Vorschlag = wer an dem Tag eingetragen ist
+  const rows = dayInfo(key).filter(e => !e.open && e.pid && e.loc === loc).map(e => ({
+    pid: e.pid, name: e.name, loc: e.loc, start: e.start, end: '', rate: rateFor(e.name), cash: !cashOpt(e.pid, e.name)
+  }));
   const title = cap(parseKey(key).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }));
   openSheet(`<div class="grab"></div>
     <button class="ghost" data-backday="${key}" style="padding:0 0 8px">‹ Zurück zum Tag</button>
@@ -1512,10 +1493,13 @@ async function openClosing(key, loc) {
     <div class="sub">${esc(title)} — echte Zeiten eintragen, die Stunden und der Betrag werden automatisch berechnet.</div>
     <div id="closingRows" class="stack">${rows.map(r => closingRowHTML({ cash: true, ...r })).join('')}</div>
     <h3 class="hint" id="xHead" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:16px">Sonstiges (manuell)</h3>
-    <div id="closingExtras" class="stack">${extras.map(extraRowHTML).join('')}</div>
+    <div id="closingExtras" class="stack"></div>
     <details class="fold"><summary>Manuell eintragen</summary><div class="foldbody">
-      <p class="hint" style="margin:0 0 8px">Einfach schreiben, z. B. „DJ Tommy 250 €“ oder „Personalkosten 400“.</p>
-      <div style="display:flex;gap:8px"><input type="text" id="xText" placeholder="Name Betrag" autocomplete="off" style="flex:1"><button data-addx="1" style="width:auto">Hinzufügen</button></div>
+      <div class="row2">
+        <label>Name<input type="text" id="xName" placeholder="z. B. DJ Tommy" maxlength="60" autocomplete="off"></label>
+        <label>Betrag (€)<input type="text" id="xSum" inputmode="decimal" placeholder="250" autocomplete="off"></label>
+      </div>
+      <button style="width:100%;margin-top:8px" data-addx="1">Hinzufügen</button>
     </div></details>
     <details class="fold"><summary>Person hinzufügen</summary><div class="foldbody">
       <div class="row2">
@@ -1526,8 +1510,7 @@ async function openClosing(key, loc) {
     </div></details>
     <div class="clfoot">
       <div id="cTotal" style="font-weight:700;font-size:17px"></div>
-      <button class="primary" data-saveclosing="${key}" data-loc="${loc}">Abschluss ${loc} speichern</button>
-      <p class="msg" id="cMsg"></p>
+      <p class="hint" style="margin:6px 0 0">Nur zum Rechnen – es wird nichts gespeichert.</p>
     </div>`);
   recalcClosing();
 }
@@ -1544,62 +1527,6 @@ function addClosingRow() {
   document.getElementById('closingRows').insertAdjacentHTML('beforeend',
     closingRowHTML({ pid, name, loc: document.getElementById('cAddLoc').value, start, end, rate: rateFor(name), cash: !cashOpt(pid, name) }));
   recalcClosing();
-}
-
-async function saveClosing(key, loc) {
-  const m = document.getElementById('cMsg');
-  m.style.color = 'var(--danger)';
-  const allRows = [...document.querySelectorAll('#closingRows .crow')];
-  const guestRows = allRows.filter(r => r.dataset.pid.startsWith('g:')).map(r => ({
-    guest_id: r.dataset.pid.slice(2),
-    day: key,
-    name: (guests.find(g => g.pid === r.dataset.pid) || {}).name || r.querySelector('b').textContent,
-    location_id: r.dataset.rloc,
-    start_time: r.querySelector('.cStart').value,
-    end_time: r.querySelector('.cEnd').value,
-    hourly_rate: parseFloat(r.querySelector('.cRate').value),
-    created_by: me.id
-  }));
-  const rows = allRows.filter(r => !r.dataset.pid.startsWith('g:')).map(r => ({
-    profile_id: r.dataset.pid,
-    day: key,
-    location_id: r.dataset.rloc,
-    start_time: r.querySelector('.cStart').value,
-    end_time: r.querySelector('.cEnd').value,
-    hourly_rate: parseFloat(r.querySelector('.cRate').value),
-    cash: r.querySelector('.cCash') ? r.querySelector('.cCash').checked : true,
-    created_by: me.id
-  }));
-  const extraRows = [...document.querySelectorAll('#closingExtras .xrow')].map(r => ({ day: key, location_id: loc, label: r.querySelector('.xLbl').textContent, amount: parseFloat(r.querySelector('.xAmt').value), created_by: me.id }));
-  if (extraRows.some(x => isNaN(x.amount))) { m.textContent = 'Bitte bei allen manuellen Einträgen einen Betrag angeben.'; return; }
-  if ([...rows, ...guestRows].some(r => !r.start_time || !r.end_time || isNaN(r.hourly_rate) || r.hourly_rate < 0)) {
-    m.textContent = 'Bitte bei allen Zeiten und Stundenlohn ausfüllen.'; return;
-  }
-  // tira do dia quem foi removido da lista
-  let del = sb.from('final_hours').delete().eq('day', key).eq('location_id', loc);
-  if (rows.length) del = del.not('profile_id', 'in', `(${rows.map(r => r.profile_id).join(',')})`);
-  const { error: e1 } = await del;
-  if (e1) { m.textContent = e1.message; return; }
-  if (rows.length) {
-    const { error: e2 } = await sb.from('final_hours').upsert(rows, { onConflict: 'profile_id,day' });
-    if (e2) { m.textContent = e2.message; return; }
-  }
-  let gdel = sb.from('guest_final_hours').delete().eq('day', key).eq('location_id', loc);
-  if (guestRows.length) gdel = gdel.not('guest_id', 'in', `(${guestRows.map(r => r.guest_id).join(',')})`);
-  const { error: e3 } = await gdel;
-  if (e3) { m.textContent = e3.message; return; }
-  if (guestRows.length) {
-    const { error: e4 } = await sb.from('guest_final_hours').upsert(guestRows, { onConflict: 'guest_id' });
-    if (e4) { m.textContent = e4.message; return; }
-  }
-  const { error: e5 } = await sb.from('closing_extras').delete().eq('day', key).eq('location_id', loc);
-  if (e5) { m.textContent = e5.message; return; }
-  if (extraRows.length) {
-    const { error: e6 } = await sb.from('closing_extras').insert(extraRows);
-    if (e6) { m.textContent = e6.message; return; }
-  }
-  m.style.color = 'var(--ok)';
-  m.textContent = 'Gespeichert ✓';
 }
 
 // ----- Push-Benachrichtigungen (aviso no telemóvel, mesmo com a app fechada) -----
@@ -2085,7 +2012,6 @@ document.addEventListener('click', async e => {
   if (t.dataset.addx) { addExtraRow(); return; }
   if (t.dataset.delxrow) { t.closest('.xrow').remove(); recalcClosing(); return; }
   if (t.dataset.delcrow) { t.closest('.crow').remove(); recalcClosing(); return; }
-  if (t.dataset.saveclosing) { saveClosing(t.dataset.saveclosing, t.dataset.loc); return; }
   if (t.dataset.sloc) {
     shiftLoc = t.dataset.sloc;
     document.querySelectorAll('#segShiftLoc button').forEach(b => b.classList.toggle('on', b.dataset.sloc === shiftLoc));
