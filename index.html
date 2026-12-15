@@ -194,6 +194,7 @@ header h1{white-space:nowrap}
 .prow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .shrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 .msg{color:var(--danger);font-size:13px;min-height:18px;margin:8px 0 0}
+.msg.ok{color:#1d8a3f}
 .empty{color:var(--muted);font-size:15px;padding:6px 0}
 .login{max-width:420px;margin:30px auto}
 .login h2{margin:0 0 14px;font-size:20px}
@@ -387,7 +388,7 @@ function toast(t) {
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function isAdmin() { return me && me.role === 'admin'; }
-function msg(t) { document.getElementById('loginMsg').textContent = t || ''; }
+function msg(t, ok) { const el = document.getElementById('loginMsg'); el.textContent = t || ''; el.classList.toggle('ok', !!ok); }
 
 // ----- ecrã de entrada -----
 function showLogin() {
@@ -475,7 +476,7 @@ async function sendReset() {
   msg('Link wird gesendet ...');
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://vhososorio.github.io/blues-kalender/' });
   if (error) { msg(error.message); return; }
-  msg('Wenn die E-Mail existiert, bekommst du einen Link zum Ändern des Passworts.');
+  msg('Wenn die E-Mail existiert, bekommst du einen Link zum Ändern des Passworts.', true);
 }
 
 async function saveNewPassword() {
@@ -558,12 +559,12 @@ async function start(userId) {
     await sb.auth.signOut();
     setMode(err ? 'signup' : 'signin');
     if (typedName && err) document.getElementById('name').value = typedName;
-    msg(err || 'Danke! Dein Konto wartet auf die Freigabe durch einen Admin.');
+    msg(err || 'Danke! Dein Konto wartet auf die Freigabe durch einen Admin.', !err);
     return;
   }
   if (!prof.active) {
     const why = prof.removed_at ? 'Dein Konto wurde deaktiviert.' : 'Dein Konto ist angelegt und wartet auf die Freigabe durch einen Admin.';
-    await sb.auth.signOut(); msg(why); return;
+    await sb.auth.signOut(); msg(why, !prof.removed_at); return;
   }
   me = { ...prof, name: capN(prof.name) };
   document.getElementById('login').hidden = true;
