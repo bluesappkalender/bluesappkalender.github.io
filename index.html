@@ -614,7 +614,7 @@ async function loadAll() {
   }
   const [pp, sh, av, nt, wl, sw, mt, ev, et, os, stt] = await Promise.all([
     sb.from('profiles').select('id,name,role').eq('active', true).order('name'),
-    sb.from('shifts').select('id,location_id,day,start_time,end_time,open_end,needed,shift_assignments(profile_id,status,profiles(name))').eq('cancelled', false),
+    sb.from('shifts').select('id,location_id,day,start_time,end_time,open_end,needed,event_id,shift_assignments(profile_id,status,profiles(name))').eq('cancelled', false),
     sb.from('availability').select('day,status').eq('profile_id', me.id),
     sb.from('notifications').select('id,title,body,read_at,created_at,needs_ack,ack_at,ref_id,claim').eq('profile_id', me.id).order('created_at', { ascending: false }).limit(50),
     sb.from('work_logs').select('profile_id,day,location_id,start_time,end_time,open_end,profiles(name)'),
@@ -629,7 +629,7 @@ async function loadAll() {
   if (err) { alert('Fehler beim Laden: ' + err.message); return; }
 
   people = (pp.data || []).map(p => ({ ...p, name: capN(p.name) }));
-  shifts = (sh.data || []).map(s => ({
+  shifts = (sh.data || []).map(s => ({ eid: s.event_id,
     id: s.id,
     loc: s.location_id,
     day: s.day,
@@ -905,11 +905,11 @@ function syncSlots(needId = 'fNeeded', boxId = 'slotRows') {
 }
 
 // Cria 1 turno por linha (e atribui a pessoa, se escolhida). Devolve true se correu tudo bem.
-async function makeShifts(key, loc, rows, notifyAll, label, title) {
+async function makeShifts(key, loc, rows, notifyAll, label, title, eventId) {
   const chosen = rows.map(r => r.pid).filter(Boolean);
   for (const r of rows) {
     const { data, error } = await sb.from('shifts')
-      .insert({ location_id: loc, day: key, start_time: r.start, end_time: r.end || '04:00', open_end: !!r.oe, needed: 1, created_by: me.id })
+      .insert({ location_id: loc, day: key, start_time: r.start, end_time: r.end || '04:00', open_end: !!r.oe, needed: 1, created_by: me.id, event_id: eventId || null })
       .select('id').single();
     if (error) { alert(error.message); await loadAll(); return false; }
     if (title) await sb.from('shift_titles').insert({ shift_id: data.id, title });
@@ -957,12 +957,14 @@ async function createShift(key) {
   const notifyAll = document.getElementById('fNotifyAll').checked;
   for (const g of groups) {
     // Com nome = também é Veranstaltung (aparece no calendário, mesmo com 0 pessoas)
-    if (g.title && !events.some(v => v.day === key && v.location_id === g.loc && (v.title || '').toLowerCase() === g.title.toLowerCase())) {
-      const { error } = await sb.from('events').insert({ day: key, title: g.title, location_id: g.loc, start_time: g.rows.length ? g.rows[0].start : null, created_by: me.id });
+    let ev = g.title ? events.find(v => v.day === key && v.location_id === g.loc && (v.title || '').toLowerCase() === g.title.toLowerCase()) : null;
+    if (g.title && !ev) {
+      const { data, error } = await sb.from('events').insert({ day: key, title: g.title, location_id: g.loc, start_time: g.rows.length ? g.rows[0].start : null, created_by: me.id }).select('id').single();
       if (error) { alert(error.message); await loadAll(); return; }
+      ev = data;
       await rememberTitle(g.title);
     }
-    const ok = await makeShifts(key, g.loc, g.rows, notifyAll, g.title, g.title);
+    const ok = await makeShifts(key, g.loc, g.rows, notifyAll, g.title, g.title, ev && ev.id);
     if (!ok) return;
   }
   await loadAll();
@@ -1639,10 +1641,10 @@ async function addEvent() {
   const rows = readSlotRows('evSlotRows');
   if (rows.length && !checkSlotRows(rows)) return;
   const evStart = document.getElementById('evTime').value || null;
-  const { error } = await sb.from('events').insert({ day, title, location_id: evLoc, start_time: evStart, created_by: me.id });
+  const { data: ev, error } = await sb.from('events').insert({ day, title, location_id: evLoc, start_time: evStart, created_by: me.id }).select('id').single();
   if (error) { m.textContent = error.message; return; }
   if (rows.length) {
-    const ok = await makeShifts(day, evLoc, rows, document.getElementById('evNotifyAll').checked, title);
+    const ok = await makeShifts(day, evLoc, rows, document.getElementById('evNotifyAll').checked, title, title, ev.id);
     if (!ok) return;
   }
   await rememberTitle(title);
@@ -1656,10 +1658,18 @@ async function addEvent() {
   toast(rows.length ? 'Veranstaltung und Schichten erstellt ✓' : 'Veranstaltung gespeichert ✓');
 }
 async function deleteEvent(id) {
-  if (!confirm('Veranstaltung löschen?')) return;
-  const { error } = await sb.from('events').delete().eq('id', id);
+  const v = events.find(x => String(x.id) === String(id));
+  if (!v) return;
+  const past = v.day < iso(new Date());
+  const linked = past ? [] : shifts.filter(x => x.eid === v.id || (x.day === v.day && x.loc === v.location_id && (shiftTitles[x.id] || '').toLowerCase() === (v.title || '').toLowerCase()));
+  const persons = new Set(linked.flatMap(x => x.people.map(p => p.pid)).filter(p => p !== me.id)).size;
+  let q = `Veranstaltung „${v.title}“ am ${whenDay(v.day)} wirklich löschen?`;
+  if (linked.length) q += `\n\nAuch ${linked.length === 1 ? 'die Schicht' : `die ${linked.length} Schichten`} dazu ${linked.length === 1 ? 'wird' : 'werden'} gelöscht.` + (persons ? `\n${persons === 1 ? '1 Person bekommt' : persons + ' Personen bekommen'} eine Nachricht und ${persons === 1 ? 'muss' : 'müssen'} bestätigen.` : '');
+  if (!confirm(q)) return;
+  const { data, error } = await sb.rpc('admin_delete_event', { p_id: v.id });
   if (error) { alert(error.message); return; }
   await loadAll();
+  toast(data ? `Veranstaltung und ${data === 1 ? '1 Schicht' : data + ' Schichten'} gelöscht ✓` : 'Veranstaltung gelöscht ✓');
 }
 
 // Folha do dia: arrastar para baixo fecha
