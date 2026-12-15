@@ -160,9 +160,12 @@ header .who{font-size:13px;color:var(--muted)}
 .person .pname small{display:block;font-weight:500;color:var(--muted);font-size:12px}
 .person .pbtns{display:flex;gap:8px}
 .person .pbtns button{padding:8px 12px;font-size:14px}
-.person.wait .pbtns,.person.active .pbtns{flex-basis:100%}
+.person.wait .pbtns{flex-basis:100%}
 .bigloc .bl.on{opacity:1}
-.person.wait .pbtns button,.person.active .pbtns button{flex:1}
+.person.wait .pbtns button{flex:1}
+.person .pbtns button.pedit{width:40px;height:40px;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center}
+.person .pbtns button.pedit svg{width:19px;height:19px}
+.teamgrp{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:16px 0 2px}
 header h1{white-space:nowrap}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
 .sh-title{font-size:24px;margin:0 0 4px;font-weight:700;text-transform:capitalize}
@@ -1974,12 +1977,18 @@ function drawTeam() {
     const info = sub === 'wait' ? (p.name_confirmed === false ? 'Name fehlt noch' : 'wartet auf Freigabe') : sub === 'gone' ? 'nicht mehr aktiv' : p.role === 'admin' ? 'Admin' : 'Mitarbeiter';
     const buttons = sub === 'wait' ? btn('data-approve', p.id, 'Freigeben', 'primary') + btn('data-remove', p.id, 'Ablehnen', 'danger')
       : sub === 'gone' ? btn('data-approve', p.id, 'Aktivieren', '')
-      : btn('data-teamedit', p.id, 'Bearbeiten', '')
-        + (p.role === 'admin' ? '' : btn('data-remove', p.id, 'Entfernen', 'danger'));
+      : `<button data-teamedit="${p.id}" class="pedit" aria-label="Bearbeiten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>`;
     return `<div class="person ${sub}"><span class="ava">${esc(name.charAt(0))}</span><span class="pname">${esc(name)}<small>${info}</small></span>${buttons ? `<span class="pbtns">${buttons}</span>` : ''}</div>`;
   };
   const empty = { active: 'Noch niemand aktiv.', wait: 'Keine neuen Anmeldungen.', gone: 'Keine ehemaligen Mitarbeiter.' };
-  box.innerHTML = `<div class="subtabs">${tabs}</div><div>${groups[sub].length ? groups[sub].map(row).join('') : `<div class="empty">${empty[sub]}</div>`}</div>`;
+  let list;
+  if (!groups[sub].length) list = `<div class="empty">${empty[sub]}</div>`;
+  else if (sub === 'active') {
+    const adm = groups.active.filter(p => p.role === 'admin'), wk = groups.active.filter(p => p.role !== 'admin');
+    list = (adm.length ? `<div class="teamgrp">Admins · ${adm.length}</div>${adm.map(row).join('')}` : '')
+      + (wk.length ? `<div class="teamgrp">Mitarbeiter · ${wk.length}</div>${wk.map(row).join('')}` : '');
+  } else list = groups[sub].map(row).join('');
+  box.innerHTML = `<div class="subtabs">${tabs}</div><div>${list}</div>`;
   box.hidden = false;
 }
 async function approveUser(id) {
@@ -2012,7 +2021,7 @@ function openTeamEdit(id) {
   d.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.55)';
   d.innerHTML = `<div class="card" style="width:100%;max-width:340px;padding:18px"><h3 style="margin:0 0 4px">${esc(capN(p.name))}</h3>
     <div class="hint" style="margin-bottom:14px">${p.role === 'admin' ? 'Admin' : 'Mitarbeiter'}</div>
-    <div class="stack">${b('data-rename', 'Name ändern')}${p.id === me.id ? '' : b('data-role', p.role === 'admin' ? 'Kein Admin mehr' : 'Als Admin hinzufügen')}
+    <div class="stack">${b('data-rename', 'Name ändern')}${p.id === me.id ? '' : b('data-role', p.role === 'admin' ? 'Kein Admin mehr' : 'Als Admin hinzufügen')}${p.role === 'admin' ? '' : `<button class="danger" data-remove="${p.id}" style="width:100%;padding:14px;font-size:16px">Entfernen</button>`}
     <button data-closeedit="1" style="width:100%;padding:12px;background:transparent">Schließen</button></div></div>`;
   d.addEventListener('click', e => { if (e.target === d) closeTeamEdit(); });
   document.body.appendChild(d);
@@ -2191,7 +2200,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.remind) { remindOpen(t.dataset.remind); return; }
   if (t.dataset.signupok) { decideSignup(t.dataset.signupok, true); return; }
   if (t.dataset.signupno) { decideSignup(t.dataset.signupno, false); return; }
-  if (t.dataset.remove) { removeUser(t.dataset.remove); return; }
+  if (t.dataset.remove) { closeTeamEdit(); removeUser(t.dataset.remove); return; }
   if (t.dataset.teamedit) { openTeamEdit(t.dataset.teamedit); return; }
   if (t.dataset.closeedit) { closeTeamEdit(); return; }
   if (t.dataset.rename) { closeTeamEdit(); renameUser(t.dataset.rename); return; }
