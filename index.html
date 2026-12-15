@@ -1724,8 +1724,9 @@ async function addEvent() {
   syncSlots('evNeeded', 'evSlotRows');
   m.style.color = 'var(--ok)';
   m.textContent = 'Gespeichert ✓' + (rows.length ? ' — ' + rows.length + ' Schichten angelegt' : '');
-  toast(rows.length ? 'Veranstaltung und Schichten erstellt ✓' : 'Veranstaltung gespeichert ✓');
   await loadAll();
+  showTab('cal');
+  toast(rows.length ? 'Veranstaltung und Schichten erstellt ✓' : 'Veranstaltung gespeichert ✓');
 }
 async function deleteEvent(id) {
   if (!confirm('Veranstaltung löschen?')) return;
