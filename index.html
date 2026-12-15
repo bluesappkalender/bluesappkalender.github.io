@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#f5f5f7">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#eef0f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08080a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BLUES/VFL">
@@ -209,12 +210,96 @@ header h1{white-space:nowrap}
 .prow2:has(> .tag){padding:12px;border-radius:14px;margin-bottom:6px}
 #ptr{visibility:hidden;position:fixed;top:0;left:0;right:0;z-index:50;display:flex;justify-content:center;pointer-events:none;transform:translateY(-60px);transition:transform .15s}
 #ptr span{margin-top:calc(env(safe-area-inset-top) + 8px);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px 16px;font-size:14px;font-weight:600;color:var(--ink)}
+/* ===== Design "Glas" (P118): vidro translúcido, só visual ===== */
+:root{
+  --bg:#eef0f4;--card:#ffffff;--soft:rgba(118,118,128,.14);--line:rgba(60,60,67,.14);
+  --accent:#1c1c1e;--accent-ink:#ffffff;
+  --glass:rgba(255,255,255,.62);--glass-2:rgba(255,255,255,.55);--glass-edge:rgba(255,255,255,.85);
+  --glass-sheet:rgba(246,247,250,.82);
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 8px 26px rgba(20,24,40,.08);
+  --wall:radial-gradient(110% 55% at 50% -8%,rgba(255,196,120,.38),transparent 62%),radial-gradient(90% 50% at 108% 92%,rgba(10,132,255,.20),transparent 62%),radial-gradient(80% 45% at -8% 68%,rgba(255,159,10,.18),transparent 62%),#eef0f4;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#08080a;--card:#1d1d21;--soft:rgba(255,255,255,.09);--line:rgba(255,255,255,.11);
+    --accent:#f5f5f7;--accent-ink:#101012;
+    --glass:rgba(36,36,42,.52);--glass-2:rgba(255,255,255,.07);--glass-edge:rgba(255,255,255,.12);
+    --glass-sheet:rgba(24,24,29,.80);
+    --shadow:0 10px 30px rgba(0,0,0,.34);
+    --wall:radial-gradient(110% 55% at 50% -8%,rgba(255,206,145,.20),transparent 62%),radial-gradient(90% 50% at 108% 92%,rgba(10,132,255,.22),transparent 62%),radial-gradient(80% 45% at -8% 68%,rgba(255,159,10,.13),transparent 62%),#08080a;
+  }
+}
+html,body{background:var(--wall)}
+header{background:transparent}
+header h1{letter-spacing:-.5px}
+.htitle{flex:1;min-width:0;line-height:1.2}
+.htitle .who{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.applogo{width:36px;height:36px;border-radius:10px;flex:none;box-shadow:0 0 0 .5px var(--glass-edge),0 4px 14px rgba(0,0,0,.28)}
+.loginlogo{display:block;width:92px;height:92px;border-radius:24px;margin:0 auto 18px;box-shadow:0 0 0 .5px var(--glass-edge),0 14px 34px rgba(0,0,0,.4)}
+
+.card,.tabbar,button.icon,#toast,#ptr span{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);border:.5px solid var(--glass-edge)}
+.card{border-radius:28px;box-shadow:inset 0 1px 0 var(--glass-edge),var(--shadow);padding:16px}
+#toast{color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+button.icon{width:40px;height:40px;border-radius:20px}
+
+.tabbar{border-radius:32px;box-shadow:inset 0 1px 0 var(--glass-edge),0 12px 34px rgba(0,0,0,.30)}
+.tabbar button{border-radius:26px}
+.tabbar button.on{color:var(--ink);background:var(--soft);box-shadow:inset 0 1px 0 var(--glass-edge)}
+
+button{border-radius:14px}
+button.primary{border-radius:16px;padding:13px 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.18)}
+input,select,textarea{border-radius:14px;background:var(--glass-2)}
+.calhead .nav button{border-radius:14px}
+
+.sheet{background:var(--glass-sheet);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border-radius:32px 32px 0 0;border-top:.5px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-edge),0 -14px 44px rgba(0,0,0,.35)}
+.backdrop{background:rgba(0,0,0,.34);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.clfoot{background:var(--card)}
+.pill,.seg,.dtabs{background:var(--glass-2)}
+.pill{border-radius:18px}
+.seg,.dtabs{border-radius:16px}
+.adminnav,.authtabs{border-radius:18px}
+.seg button.on,.adminnav button.on,.authtabs button.on{background:var(--soft);box-shadow:inset 0 1px 0 var(--glass-edge),0 2px 8px rgba(0,0,0,.18)}
+.fold,.subtabs button{border-radius:18px}
+.subtabs button{background:var(--glass-2)}
+
+.d{border-radius:16px}
+.d.sel{box-shadow:inset 0 0 0 .5px var(--glass-edge)}
+.n.today{color:var(--accent-ink);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* BLUES / VFL em vidro: a cor fica só como um reflexo */
+.BLUES{--loc:10,132,255;--loc-ink:#0a6fe0}
+.VFL{--loc:255,159,10;--loc-ink:#a86400}
+@media (prefers-color-scheme: dark){.BLUES{--loc-ink:#8cc4ff}.VFL{--loc-ink:#ffc56e}}
+.locbox.BLUES,.locbox.VFL{border:.5px solid rgba(var(--loc),.30);background:linear-gradient(160deg,rgba(var(--loc),.13),rgba(var(--loc),.03) 55%,var(--glass-2));box-shadow:inset 0 1px 0 var(--glass-edge);border-radius:24px}
+.locbox.BLUES .lochead,.locbox.VFL .lochead,.tag.BLUES,.tag.VFL{background:rgba(var(--loc),.18);color:var(--loc-ink);border:.5px solid rgba(var(--loc),.38);box-shadow:inset 0 1px 0 var(--glass-edge)}
+.locbox.BLUES .slot,.locbox.VFL .slot{border-left:3px solid rgba(var(--loc),.55);background:rgba(var(--loc),.06)!important}
+.pill:has(> .tag.BLUES),.prow2:has(> .tag.BLUES),.pill:has(> .tag.VFL),.prow2:has(> .tag.VFL){background:linear-gradient(120deg,rgba(10,132,255,.14),var(--glass-2) 70%);border:.5px solid rgba(10,132,255,.28)}
+.pill:has(> .tag.VFL),.prow2:has(> .tag.VFL){background:linear-gradient(120deg,rgba(255,159,10,.15),var(--glass-2) 70%);border-color:rgba(255,159,10,.30)}
+.bigloc .bl.BLUES,.bigloc .bl.VFL{background:rgba(var(--loc),.16);color:var(--loc-ink);border:.5px solid rgba(var(--loc),.35);opacity:.7}
+.bigloc .bl.on{opacity:1;background:rgba(var(--loc),.30);box-shadow:inset 0 0 0 1.5px rgba(var(--loc),.8)}
+[data-closepick="BLUES"],[data-closepick="VFL"]{background:rgba(10,132,255,.18)!important;color:var(--ink)!important;border:.5px solid rgba(10,132,255,.40)}
+[data-closepick="VFL"]{background:rgba(255,159,10,.18)!important;border-color:rgba(255,159,10,.42)}
+/* verde e restantes azuis/laranjas em vidro */
+:root{--green-ink:#157a34;--orange-ink:#a86400}
+@media (prefers-color-scheme: dark){:root{--green-ink:#8ff0a8;--orange-ink:#ffc56e}}
+.dtabs button[data-daytab="create"]{background:rgba(48,209,88,.10)!important;color:var(--green-ink)!important}
+.dtabs button[data-daytab="create"].on{background:rgba(48,209,88,.22)!important;box-shadow:inset 0 0 0 1px rgba(48,209,88,.60)!important}
+button.okOn,[data-signupok],[data-confirmcancel]{background:rgba(48,209,88,.20)!important;color:var(--green-ink)!important;border:.5px solid rgba(48,209,88,.45);box-shadow:inset 0 1px 0 var(--glass-edge)}
+.kvpill{background:linear-gradient(120deg,rgba(48,209,88,.15),var(--glass-2) 70%)!important;border:.5px solid rgba(48,209,88,.30)!important}
+.kvpill .tag{background:rgba(48,209,88,.18);color:var(--green-ink);border:.5px solid rgba(48,209,88,.40)}
+.waitbox{background:rgba(255,159,10,.10);border:.5px solid rgba(255,159,10,.32);color:var(--orange-ink);border-radius:14px}
+.seg button.on[data-loc],.seg button.on[data-sloc]{color:var(--ink)}
+.seg button.on[data-loc="BLUES"],.seg button.on[data-sloc="BLUES"]{background:rgba(10,132,255,.20);color:var(--ink)}
+.seg button.on[data-loc="VFL"],.seg button.on[data-sloc="VFL"]{background:rgba(255,159,10,.20);color:var(--ink)}
+/* notificações em vidro */
+.pill.npill{border:.5px solid var(--glass-edge);border-radius:22px;background:linear-gradient(160deg,var(--glass-2),transparent 70%),var(--glass-2);box-shadow:inset 0 1px 0 var(--glass-edge),0 6px 18px rgba(0,0,0,.14)}
+.pill.npill.red{border-color:rgba(255,69,58,.30);background:linear-gradient(160deg,rgba(255,69,58,.14),var(--glass-2) 65%)}
+.pill.npill.green{border-color:rgba(48,209,88,.30);background:linear-gradient(160deg,rgba(48,209,88,.14),var(--glass-2) 65%)}
 </style>
 </head>
 <body>
 <header>
-  <h1>BLUES / VFL</h1>
-  <span class="who" id="who"></span>
+  <img class="applogo" src="icon-192.png?v=2" alt="">
+  <div class="htitle"><h1>BLUES / VFL</h1><span class="who" id="who"></span></div>
   <button class="icon" id="gear" data-tab="more" hidden aria-label="Einstellungen">⚙️</button>
   <button class="icon" id="bell" hidden aria-label="Benachrichtigungen">🔔<span class="badge" id="badge" hidden></span></button>
   <button id="logout" hidden style="display:none">Abmelden</button>
@@ -223,6 +308,7 @@ header h1{white-space:nowrap}
 <div id="ptr"><span id="ptrTxt">↓ Zum Aktualisieren ziehen</span></div>
 <div class="wrap">
   <section id="login" class="card login">
+    <img class="loginlogo" src="icon-192.png?v=2" alt="">
     <div class="authtabs" id="authTabs"><button data-auth="signin" class="on">Anmelden</button><button data-auth="signup">Registrieren</button></div>
     <h2 id="authTitle" hidden></h2>
     <div class="stack">
@@ -866,9 +952,8 @@ async function assignTo(sid, key) {
 let shiftLoc = null;
 
 function slotRowHTML(i, v, loc) {
-  const col = loc === 'BLUES' ? 'var(--blues)' : loc === 'VFL' ? 'var(--vfl)' : 'var(--ink)';
   return `<div class="slot pill" style="display:block">
-    <div style="margin-bottom:8px"><b style="color:${col}">${loc ? loc + ' · ' : ''}Person ${i + 1}</b></div>
+    <div style="margin-bottom:8px"><b class="${loc}" style="color:var(--loc-ink,var(--ink))">${loc ? loc + ' · ' : ''}Person ${i + 1}</b></div>
     <div class="row2">
       <label>Beginn<input type="time" class="sStart" value="${v.start}"></label>
       <label>Ende<select class="sEnd">
@@ -1126,7 +1211,7 @@ function dayHTML(key) {
       h += `<div class="pill" style="margin-top:8px">${v.location_id ? `<span class="tag ${v.location_id}">${v.location_id}</span>` : ''}<span class="tag" style="background:#ff375f">Event</span><span class="pn">${esc(v.title)}</span>${v.start_time ? `<span class="time">${v.start_time.slice(0, 5)} Uhr</span>` : ''}</div>`;
     });
     meetings.filter(m => m.day === key).forEach(m => {
-      h += `<div class="pill" style="margin-top:8px;background:rgba(48,209,88,.24);border:1px solid rgba(48,209,88,.55)"><span class="tag" style="background:#30d158;color:#04210d">KV</span>
+      h += `<div class="pill kvpill" style="margin-top:8px"><span class="tag">KV</span>
         <span class="pn">${esc(m.title)}</span><span class="time">${m.time} Uhr</span></div>`;
     });
     const working = list.filter(e => !e.open).sort((x, y) => x.start.localeCompare(y.start) || x.loc.localeCompare(y.loc));
@@ -1364,7 +1449,7 @@ function openNotifs() {
       const ttl = am ? '' : (k === 'red' && !/^🚨/.test(n.title) ? '🚨 ' : k === 'green' && !/^✅/.test(n.title) ? '✅ ' : '') + n.title;
       const sw = n.ref_id ? swapStatus[n.ref_id] : null;
       const closedTxt = sw ? ({ accepted: `✅ Übernommen von ${esc(sw.who || 'einem Kollegen')}`, cancelled: 'Der Tausch wurde zurückgezogen.', released: 'Vom Admin freigegeben.' }[sw.st] || 'Nicht mehr offen.') : 'Nicht mehr offen.';
-      return `<div class="pill" ${n.needs_ack && !n.ack_at ? '' : `data-nid="${n.id}"`} style="display:block;touch-action:pan-y;${bg}">
+      return `<div class="pill npill ${k || ''}" ${n.needs_ack && !n.ack_at ? '' : `data-nid="${n.id}"`} style="display:block;touch-action:pan-y;${bg}">
         <b style="${col ? `color:${col};font-size:17px` : ''}">${am ? `Deine Absage bei ${esc(am[1])} wurde <span style="color:${am[2] ? '#ff6961' : '#30d158'}">${am[2] ? 'nicht bestätigt' : 'bestätigt'}</span>` : esc(ttl)}</b>${n.read_at ? '' : ' <span style="color:var(--accent)">●</span>'}
         <div class="time" style="color:var(--ink);font-size:15px;line-height:1.45;margin-top:4px">${esc(n.body || '').replace(/(Am [^·\n]+? · \d{2}:\d{2}(?:–\d{2}:\d{2})? Uhr(?: bis Ende)?)/, '<span style="display:block;font-size:19px;font-weight:700">$1</span>').replace(/\b(BLUES|VFL)\b/g, (m) => `<b style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</b>`)}</div>
         ${n.claim ? claimBtnHTML(n) : ''}
