@@ -1360,7 +1360,7 @@ function openNotifs() {
       const ttl = am ? '' : (k === 'red' && !/^🚨/.test(n.title) ? '🚨 ' : k === 'green' && !/^✅/.test(n.title) ? '✅ ' : '') + n.title;
       const sw = n.ref_id ? swapStatus[n.ref_id] : null;
       const closedTxt = sw ? ({ accepted: `✅ Übernommen von ${esc(sw.who || 'einem Kollegen')}`, cancelled: 'Der Tausch wurde zurückgezogen.', released: 'Vom Admin freigegeben.' }[sw.st] || 'Nicht mehr offen.') : 'Nicht mehr offen.';
-      return `<div class="pill" style="display:block;${bg}">
+      return `<div class="pill" ${n.needs_ack && !n.ack_at ? '' : `data-nid="${n.id}"`} style="display:block;touch-action:pan-y;${bg}">
         <b style="${col ? `color:${col};font-size:17px` : ''}">${am ? `Deine Absage bei ${esc(am[1])} wurde <span style="color:${am[2] ? '#ff6961' : '#30d158'}">${am[2] ? 'nicht bestätigt' : 'bestätigt'}</span>` : esc(ttl)}</b>${n.read_at ? '' : ' <span style="color:var(--accent)">●</span>'}
         <div class="time" style="color:var(--ink);font-size:15px;line-height:1.45;margin-top:4px">${esc(n.body || '').replace(/(Am [^·\n]+? · \d{2}:\d{2}(?:–\d{2}:\d{2})? Uhr(?: bis Ende)?)/, '<span style="display:block;font-size:19px;font-weight:700">$1</span>').replace(/\b(BLUES|VFL)\b/g, (m) => `<b style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</b>`)}</div>
         ${n.claim ? claimBtnHTML(n) : ''}
@@ -1745,6 +1745,43 @@ async function deleteEvent(id) {
   sh.addEventListener('touchend', () => {
     if (y0 !== null && dy > 90) closeSheet(); else sh.style.transform = '';
     y0 = null; dy = 0;
+  });
+})();
+
+// Notificação: deslizar para o lado apaga (as que ainda pedem confirmação ficam)
+(function () {
+  const sh = document.getElementById('sheet');
+  let el = null, x0 = 0, y0 = 0, dx = 0, side = null;
+  const back = x => { x.style.transition = 'transform .2s, opacity .2s'; x.style.transform = ''; x.style.opacity = ''; };
+  sh.addEventListener('touchstart', e => {
+    el = e.touches.length === 1 && e.target.closest ? e.target.closest('[data-nid]') : null;
+    if (!el) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; side = null; el.style.transition = 'none';
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (!el) return;
+    dx = e.touches[0].clientX - x0;
+    const dy = e.touches[0].clientY - y0;
+    if (side === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) side = Math.abs(dx) > Math.abs(dy) * 1.5;
+    if (!side) return;
+    sh.style.transform = '';
+    el.style.transform = `translateX(${dx}px)`;
+    el.style.opacity = String(Math.max(.25, 1 - Math.abs(dx) / 300));
+  }, { passive: true });
+  sh.addEventListener('touchcancel', () => { if (el) back(el); el = null; });
+  sh.addEventListener('touchend', async () => {
+    const card = el; el = null;
+    if (!card) return;
+    if (!side || Math.abs(dx) < 110) { back(card); return; }
+    card.style.transition = 'transform .2s, opacity .2s';
+    card.style.transform = `translateX(${dx > 0 ? 110 : -110}%)`; card.style.opacity = '0';
+    const id = card.dataset.nid;
+    const { error } = await sb.from('notifications').delete().eq('id', id).eq('profile_id', me.id);
+    if (error) { back(card); toast('Löschen nicht möglich'); return; }
+    notifs = notifs.filter(n => String(n.id) !== id);
+    render();
+    card.remove();
+    if (!notifs.length) openNotifs();
   });
 })();
 
