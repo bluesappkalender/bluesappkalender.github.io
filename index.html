@@ -160,8 +160,8 @@ header .who{font-size:13px;color:var(--muted)}
 .person .pname small{display:block;font-weight:500;color:var(--muted);font-size:12px}
 .person .pbtns{display:flex;gap:8px}
 .person .pbtns button{padding:8px 12px;font-size:14px}
-.person.wait .pbtns{flex-basis:100%}
-.person.wait .pbtns button{flex:1}
+.person.wait .pbtns,.person.active .pbtns{flex-basis:100%}
+.person.wait .pbtns button,.person.active .pbtns button{flex:1}
 header h1{white-space:nowrap}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
 .sh-title{font-size:24px;margin:0 0 4px;font-weight:700;text-transform:capitalize}
@@ -1971,7 +1971,9 @@ function drawTeam() {
     const info = sub === 'wait' ? (p.name_confirmed === false ? 'Name fehlt noch' : 'wartet auf Freigabe') : sub === 'gone' ? 'nicht mehr aktiv' : p.role === 'admin' ? 'Admin' : 'Mitarbeiter';
     const buttons = sub === 'wait' ? btn('data-approve', p.id, 'Freigeben', 'primary') + btn('data-remove', p.id, 'Ablehnen', 'danger')
       : sub === 'gone' ? btn('data-approve', p.id, 'Aktivieren', '')
-      : p.role === 'admin' ? '' : btn('data-remove', p.id, 'Entfernen', 'danger');
+      : btn('data-rename', p.id, 'Name ändern', '')
+        + (p.id === me.id ? '' : btn('data-role', p.id, p.role === 'admin' ? 'Kein Admin' : 'Admin machen', ''))
+        + (p.role === 'admin' ? '' : btn('data-remove', p.id, 'Entfernen', 'danger'));
     return `<div class="person ${sub}"><span class="ava">${esc(name.charAt(0))}</span><span class="pname">${esc(name)}<small>${info}</small></span>${buttons ? `<span class="pbtns">${buttons}</span>` : ''}</div>`;
   };
   const empty = { active: 'Noch niemand aktiv.', wait: 'Keine neuen Anmeldungen.', gone: 'Keine ehemaligen Mitarbeiter.' };
@@ -1997,6 +1999,29 @@ async function decideSignup(id, ok) {
   await loadAll();
   openNotifs();
   toast(ok ? `${name} angenommen ✓` : 'Anmeldung abgelehnt');
+}
+async function renameUser(id) {
+  const p = team.find(x => x.id === id);
+  if (!p) return;
+  const nm = prompt(`Neuer Name für ${capN(p.name)}:`, capN(p.name));
+  if (nm === null || !nm.trim() || nm.trim() === capN(p.name)) return;
+  const { error } = await sb.rpc('admin_rename_user', { p_id: id, p_name: nm });
+  if (error) {
+    alert(/name_taken/.test(error.message) ? 'Diesen Namen gibt es schon.' : /name_invalid/.test(error.message) ? 'Der Name ist ungültig (2–60 Zeichen, ohne Sonderzeichen).' : error.message);
+    return;
+  }
+  await loadAll();
+  toast('Name geändert ✓');
+}
+async function toggleAdmin(id) {
+  const p = team.find(x => x.id === id);
+  if (!p) return;
+  const mk = p.role !== 'admin';
+  if (!confirm(mk ? `${capN(p.name)} zum Admin machen?\n\nAdmins sehen, wer arbeitet, und können Schichten, Abschlüsse und das Team verwalten.` : `${capN(p.name)} die Admin-Rechte entziehen?`)) return;
+  const { error } = await sb.rpc('admin_set_role', { p_id: id, p_role: mk ? 'admin' : 'worker' });
+  if (error) { alert(error.message); return; }
+  await loadAll();
+  toast(mk ? `${capN(p.name)} ist jetzt Admin ✓` : `${capN(p.name)} ist kein Admin mehr`);
 }
 async function removeUser(id) {
   const p = team.find(x => x.id === id);
@@ -2143,6 +2168,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.signupok) { decideSignup(t.dataset.signupok, true); return; }
   if (t.dataset.signupno) { decideSignup(t.dataset.signupno, false); return; }
   if (t.dataset.remove) { removeUser(t.dataset.remove); return; }
+  if (t.dataset.rename) { renameUser(t.dataset.rename); return; }
+  if (t.dataset.role) { toggleAdmin(t.dataset.role); return; }
   if (t.dataset.rejectcancel) { rejectCancel(t.dataset.rejectcancel); return; }
   if (t.dataset.confirmcancel) { confirmCancel(t.dataset.confirmcancel); return; }
   if (t.dataset.cancel) { cancelShift(t.dataset.cancel, t.dataset.key); return; }
