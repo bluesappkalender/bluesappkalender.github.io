@@ -5,11 +5,16 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'BLUES / VFL', {
-    body: d.body || '',
-    icon: 'icon-192.png',
-    badge: 'icon-192.png'
-  }));
+  const n = Number(d.unread) || 0;
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.title || 'BLUES / VFL', {
+      body: d.body || '',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png'
+    }),
+    // número vermelho no ícone da app (iPhone e Android)
+    (n > 0 && self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge(n).catch(() => {}) : Promise.resolve()
+  ]));
 });
 
 self.addEventListener('notificationclick', e => {

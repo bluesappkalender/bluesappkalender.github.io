@@ -527,6 +527,7 @@ function msg(t, ok) { const el = document.getElementById('loginMsg'); el.textCon
 function endBoot() { document.body.classList.remove('booting'); }
 setTimeout(endBoot, 8000);
 function showLogin() {
+  try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch (_) {}
   endBoot();
   document.getElementById('login').hidden = false;
   document.getElementById('app').hidden = true;
@@ -1185,6 +1186,7 @@ function render() {
   const badge = document.getElementById('badge');
   badge.hidden = unread === 0;
   badge.textContent = unread;
+  try { if (unread > 0) navigator.setAppBadge && navigator.setAppBadge(unread); else navigator.clearAppBadge && navigator.clearAppBadge(); } catch (_) {}
   renderSwaps();
   renderPlan();
   renderEvents();
