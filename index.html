@@ -102,7 +102,7 @@ header .who{font-size:13px;color:var(--muted)}
 .d.out{color:var(--muted);opacity:.4}
 .d.sel{background:var(--soft)}
 .n{width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center}
-.n.red{color:#ff453a;font-weight:700}
+.n.red{color:#d98a85}
 .n.today{background:var(--accent);color:#fff;font-weight:700}
 .dots{display:flex;gap:3px;height:6px;align-items:center}
 .dot{width:5px;height:5px;border-radius:50%;display:inline-block}
@@ -1038,13 +1038,17 @@ function render() {
   document.getElementById('title').textContent = cur.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) + ' ▾';
   const start = mondayOf(cur);
   let cells = '';
+  const lastDay = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
   for (let i = 0; i < 42; i++) {
     const d = addDays(start, i);
+    if (iso(d) > iso(lastDay)) break;
+    // só os dias do próprio mês; antes do dia 1 ficam espaços vazios
+    if (d.getMonth() !== cur.getMonth()) { cells += '<div></div>'; continue; }
     const key = iso(d);
     const info = dayInfo(key);
     const locs = [...new Set(info.filter(e => !e.open).map(e => e.loc))];
     const hasOpen = info.some(e => e.open);
-    const cls = ['d', d.getMonth() !== cur.getMonth() ? 'out' : '', key === selected ? 'sel' : ''].join(' ');
+    const cls = ['d', key === selected ? 'sel' : ''].join(' ');
     cells += `<div class="${cls}" data-day="${key}">
       <span class="n ${key === today ? 'today' : ''}${isRedDay(d) ? ' red' : ''}">${d.getDate()}</span>
       <div class="dots">${locs.map(l => `<i class="dot ${l}"></i>`).join('')}${hasOpen ? '<i class="dot open"></i>' : ''}${meetings.some(m => m.day === key) ? '<i class="dot meet"></i>' : ''}${events.some(v => v.day === key && !/bingo/i.test(v.title || '')) ? '<i class="dot ev"></i>' : ''}${events.some(v => v.day === key && /bingo/i.test(v.title || '')) ? '<i class="dot bingo"></i>' : ''}</div>
