@@ -575,7 +575,7 @@ async function sendReset() {
   const email = val('email').trim();
   if (!email) { msg('Gib die E-Mail-Adresse ein, mit der du dich registriert hast.'); return; }
   msg('Link wird gesendet ...');
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://vhososorio.github.io/blues-kalender/' });
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://bluesappkalender.github.io/' });
   if (error) { msg(error.message); return; }
   msg('Wenn die E-Mail existiert, bekommst du einen Link zum Ändern des Passworts.', true);
 }
@@ -624,7 +624,7 @@ document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async e => {
   }
   if (!oaOn[provider]) await loadOAuth();
   if (!oaOn[provider]) { msg(`Die Anmeldung mit Google ist noch nicht eingerichtet. Bitte nutze vorerst deine E-Mail.`); return; }
-  const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: 'https://vhososorio.github.io/blues-kalender/' } });
+  const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: 'https://bluesappkalender.github.io/' } });
   if (error) msg(error.message);
 });
 
