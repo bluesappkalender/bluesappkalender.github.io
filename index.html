@@ -966,7 +966,8 @@ async function createShift(key) {
     if (!ok) return;
   }
   await loadAll();
-  openDay(key);
+  closeSheet();
+  showTab('cal');
   toast(all.length ? 'Schicht erstellt ✓' : 'Veranstaltung gespeichert ✓');
 }
 
