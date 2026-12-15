@@ -161,6 +161,7 @@ header .who{font-size:13px;color:var(--muted)}
 .person .pbtns{display:flex;gap:8px}
 .person .pbtns button{padding:8px 12px;font-size:14px}
 .person.wait .pbtns,.person.active .pbtns{flex-basis:100%}
+.bigloc .bl.on{opacity:1}
 .person.wait .pbtns button,.person.active .pbtns button{flex:1}
 header h1{white-space:nowrap}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
@@ -1034,13 +1035,14 @@ function checkSlotRows(rows) {
   return true;
 }
 
-async function createShift(key) {
-  const groups = LOCS.map(l => ({ loc: l, rows: readSlotRows('slotRows-' + l), title: (document.getElementById('fTitle-' + l).value || '').trim() })).filter(g => g.rows.length || g.title);
+let nsLoc = 'BLUES';
+async function createShift(key, onlyLoc) {
+  const groups = LOCS.filter(l => l === onlyLoc).map(l => ({ loc: l, rows: readSlotRows('slotRows-' + l), title: (document.getElementById('fTitle-' + l).value || '').trim() })).filter(g => g.rows.length || g.title);
   if (!groups.length) { alert('Bitte einen Namen eingeben oder die Anzahl der Personen wählen.'); return; }
   const all = groups.flatMap(g => g.rows);
   if (!checkSlotRows(all)) return;
-  const notifyAll = document.getElementById('fNotifyAll').checked;
   for (const g of groups) {
+    const notifyAll = document.getElementById('fNotifyAll-' + g.loc).checked;
     // Com nome = também é Veranstaltung (aparece no calendário, mesmo com 0 pessoas)
     let ev = g.title ? events.find(v => v.day === key && v.location_id === g.loc && (v.title || '').toLowerCase() === g.title.toLowerCase()) : null;
     if (g.title && !ev) {
@@ -1278,16 +1280,17 @@ function dayHTML(key) {
   // ----- Aba (só admin): Neue Schicht -----
   if (dayTab === 'newshift' && admin) {
     h += `<div class="section"><h3>Neue Schicht eintragen</h3><div class="stack">
-      ${LOCS.map(l => `<div class="locbox ${l}">
+      <div class="bigloc" id="segNsLoc">${LOCS.map(l => `<button data-nsloc="${l}" class="bl ${l} ${nsLoc === l ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${LOCS.map(l => `<div class="locbox ${l}" id="nsbox-${l}" ${nsLoc === l ? '' : 'hidden'}>
         <div class="lochead">${l}</div>
         <label>Name der Veranstaltung (optional)<input type="text" id="fTitle-${l}" maxlength="120" placeholder="${l === 'VFL' ? 'z. B. A-Jugend gegen FC Bocholt' : 'z. B. Name der Veranstaltung'}" autocomplete="off"></label>
         <label style="margin-top:10px">Benötigte Personen im ${l}<select id="fNeeded-${l}">${[...Array(26).keys()].map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>
         <div id="slotRows-${l}" class="stack" style="margin-top:10px"></div>
+        <div class="stack" style="margin-top:12px">
+          <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fNotifyAll-${l}" checked style="width:auto;height:auto"> Alle Mitarbeiter benachrichtigen</label>
+          <button class="primary" data-create="${key}" data-cloc="${l}">Schicht im ${l} erstellen</button>
+        </div>
       </div>`).join('')}
-      <div id="createRow" class="stack">
-        <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fNotifyAll" checked style="width:auto;height:auto"> Alle Mitarbeiter benachrichtigen</label>
-        <button class="primary" data-create="${key}">Schicht erstellen</button>
-      </div>
     </div></div>`;
   }
 
@@ -1971,8 +1974,7 @@ function drawTeam() {
     const info = sub === 'wait' ? (p.name_confirmed === false ? 'Name fehlt noch' : 'wartet auf Freigabe') : sub === 'gone' ? 'nicht mehr aktiv' : p.role === 'admin' ? 'Admin' : 'Mitarbeiter';
     const buttons = sub === 'wait' ? btn('data-approve', p.id, 'Freigeben', 'primary') + btn('data-remove', p.id, 'Ablehnen', 'danger')
       : sub === 'gone' ? btn('data-approve', p.id, 'Aktivieren', '')
-      : btn('data-rename', p.id, 'Name ändern', '')
-        + (p.id === me.id ? '' : btn('data-role', p.id, p.role === 'admin' ? 'Kein Admin' : 'Admin machen', ''))
+      : btn('data-teamedit', p.id, 'Bearbeiten', '')
         + (p.role === 'admin' ? '' : btn('data-remove', p.id, 'Entfernen', 'danger'));
     return `<div class="person ${sub}"><span class="ava">${esc(name.charAt(0))}</span><span class="pname">${esc(name)}<small>${info}</small></span>${buttons ? `<span class="pbtns">${buttons}</span>` : ''}</div>`;
   };
@@ -2000,6 +2002,22 @@ async function decideSignup(id, ok) {
   openNotifs();
   toast(ok ? `${name} angenommen ✓` : 'Anmeldung abgelehnt');
 }
+function openTeamEdit(id) {
+  const p = team.find(x => x.id === id);
+  if (!p || !isAdmin()) return;
+  closeTeamEdit();
+  const b = (attr, text) => `<button ${attr}="${p.id}" style="width:100%;padding:14px;font-size:16px">${text}</button>`;
+  const d = document.createElement('div');
+  d.id = 'teamEdit';
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.55)';
+  d.innerHTML = `<div class="card" style="width:100%;max-width:340px;padding:18px"><h3 style="margin:0 0 4px">${esc(capN(p.name))}</h3>
+    <div class="hint" style="margin-bottom:14px">${p.role === 'admin' ? 'Admin' : 'Mitarbeiter'}</div>
+    <div class="stack">${b('data-rename', 'Name ändern')}${p.id === me.id ? '' : b('data-role', p.role === 'admin' ? 'Kein Admin mehr' : 'Als Admin hinzufügen')}
+    <button data-closeedit="1" style="width:100%;padding:12px;background:transparent">Schließen</button></div></div>`;
+  d.addEventListener('click', e => { if (e.target === d) closeTeamEdit(); });
+  document.body.appendChild(d);
+}
+function closeTeamEdit() { const d = document.getElementById('teamEdit'); if (d) d.remove(); }
 async function renameUser(id) {
   const p = team.find(x => x.id === id);
   if (!p) return;
@@ -2157,7 +2175,13 @@ document.addEventListener('click', async e => {
   if (t.dataset.save) { saveHours(t.dataset.save); return; }
   if (t.dataset.del) { deleteHours(t.dataset.del); return; }
   if (t.dataset.av) { setAvail(t.dataset.key, t.dataset.av); return; }
-  if (t.dataset.create) { createShift(t.dataset.create); return; }
+  if (t.dataset.nsloc) {
+    nsLoc = t.dataset.nsloc;
+    document.querySelectorAll('#segNsLoc button').forEach(b => b.classList.toggle('on', b.dataset.nsloc === nsLoc));
+    LOCS.forEach(l => { const bx = document.getElementById('nsbox-' + l); if (bx) bx.hidden = l !== nsLoc; });
+    return;
+  }
+  if (t.dataset.create) { createShift(t.dataset.create, t.dataset.cloc); return; }
   if (t.dataset.abskind) { pickAbsKind(t.dataset.abskind); return; }
   if (t.dataset.abssend) { sendCancel(t.dataset.abssend, t.dataset.sid); return; }
   if (t.dataset.absage) { requestCancel(t.dataset.absage, t.dataset.sid); return; }
@@ -2168,8 +2192,10 @@ document.addEventListener('click', async e => {
   if (t.dataset.signupok) { decideSignup(t.dataset.signupok, true); return; }
   if (t.dataset.signupno) { decideSignup(t.dataset.signupno, false); return; }
   if (t.dataset.remove) { removeUser(t.dataset.remove); return; }
-  if (t.dataset.rename) { renameUser(t.dataset.rename); return; }
-  if (t.dataset.role) { toggleAdmin(t.dataset.role); return; }
+  if (t.dataset.teamedit) { openTeamEdit(t.dataset.teamedit); return; }
+  if (t.dataset.closeedit) { closeTeamEdit(); return; }
+  if (t.dataset.rename) { closeTeamEdit(); renameUser(t.dataset.rename); return; }
+  if (t.dataset.role) { closeTeamEdit(); toggleAdmin(t.dataset.role); return; }
   if (t.dataset.rejectcancel) { rejectCancel(t.dataset.rejectcancel); return; }
   if (t.dataset.confirmcancel) { confirmCancel(t.dataset.confirmcancel); return; }
   if (t.dataset.cancel) { cancelShift(t.dataset.cancel, t.dataset.key); return; }
