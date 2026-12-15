@@ -298,9 +298,15 @@ button.okOn,[data-signupok],[data-confirmcancel]{background:rgba(48,209,88,.20)!
 .pill.npill{border:.5px solid var(--glass-edge);border-radius:22px;background:linear-gradient(160deg,var(--glass-2),transparent 70%),var(--glass-2);box-shadow:inset 0 1px 0 var(--glass-edge),0 6px 18px rgba(0,0,0,.14)}
 .pill.npill.red{border-color:rgba(255,69,58,.30);background:linear-gradient(160deg,rgba(255,69,58,.14),var(--glass-2) 65%)}
 .pill.npill.green{border-color:rgba(48,209,88,.30);background:linear-gradient(160deg,rgba(48,209,88,.14),var(--glass-2) 65%)}
+/* P125: ao abrir/atualizar, nada de calendário vazio — só o logo até os dados chegarem */
+body.booting #login,body.booting #app,body.booting #tabbar{visibility:hidden}
+#splash{display:none}
+body.booting #splash{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;z-index:70;pointer-events:none}
+#splash img{width:84px;height:84px;border-radius:21px;opacity:.9}
 </style>
 </head>
-<body>
+<body class="booting">
+<div id="splash"><img src="icon-192.png?v=2" alt=""></div>
 <header>
   <img class="applogo" src="icon-192.png?v=2" alt="">
   <div class="htitle"><h1>BLUES / VFL</h1><span class="who" id="who"></span></div>
@@ -496,7 +502,10 @@ function isAdmin() { return me && me.role === 'admin'; }
 function msg(t, ok) { const el = document.getElementById('loginMsg'); el.textContent = t || ''; el.classList.toggle('ok', !!ok); }
 
 // ----- ecrã de entrada -----
+function endBoot() { document.body.classList.remove('booting'); }
+setTimeout(endBoot, 8000);
 function showLogin() {
+  endBoot();
   document.getElementById('login').hidden = false;
   document.getElementById('app').hidden = true;
   document.getElementById('logout').hidden = true;
@@ -686,6 +695,7 @@ async function start(userId) {
   document.getElementById('evNeeded').innerHTML = [...Array(26).keys()].map(n => `<option value="${n}">${n}</option>`).join('');
   syncSlots('evNeeded', 'evSlotRows');
   showTab('cal');
+  endBoot();
   refreshPushBox();
   if (new URLSearchParams(location.search).has('notifs')) {
     history.replaceState(null, '', location.pathname);
