@@ -1555,6 +1555,13 @@ function claimBtnHTML(n) {
   if (c.multi) {
     const rows = c.multi.map((m, i) => {
       const sub = { day: c.day, ...m };
+      if (m.swap) {
+        const colS = m.loc === 'BLUES' ? '#4da3ff' : '#ffa830';
+        const open = swaps.some(x => x.id === m.swap);
+        const mineS = swaps.some(x => x.id === m.swap && x.rid === me.id);
+        const actS = !open ? '<span style="color:var(--muted)">Vergeben</span>' : mineS ? '' : `<button class="primary" style="width:auto;padding:10px 14px;white-space:nowrap" data-takeswap="${m.swap}">Übernehmen</button>`;
+        return `<div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:.5px solid var(--line,rgba(255,255,255,.12))"><div style="flex:1;min-width:0"><b style="color:${colS}">${esc(m.loc)}</b> <b style="font-size:17px">${m.start} – ${m.end}</b><div class="time">Tausch · ${esc(capN(m.who))}</div></div>${actS}</div>`;
+      }
       const col = m.loc === 'BLUES' ? '#4da3ff' : '#ffa830';
       const tm = m.oe ? `${m.start} – Ende` : (m.end && m.end !== m.start ? `${m.start} – ${m.end}` : m.start);
       const left = claimMatches(sub).reduce((a, o) => a + o.free, 0);
@@ -2076,12 +2083,13 @@ function renderOpen() {
   const keep = openSlots.filter(o => o.day >= today);
   box.innerHTML = `<p class="hint">Freie Schichten. Tippe auf „Übernehmen“, dann gehört die Schicht dir.</p>` +
     (keep.length ? openRowsHTML() : (swaps.length ? '' : '<div class="empty">Zurzeit sind keine Schichten offen.</div>')) +
-    (isAdmin() && keep.length ? remindHTML(keep) : '');
+    (isAdmin() && (keep.length || swaps.some(x => x.day >= today)) ? remindHTML(keep) : '');
 }
 
 // Admin: lembrar quem não trabalha nesse dia de que ainda há turnos abertos
 function remindHTML(slots) {
-  const days = [...new Set(slots.map(o => o.day))].sort();
+  const todayR = iso(new Date());
+  const days = [...new Set([...slots.map(o => o.day), ...swaps.filter(x => x.day >= todayR).map(x => x.day)])].sort();
   return `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink);margin-top:20px">Team erinnern</h3>
     <p class="hint">Alle, die an dem Tag noch nicht arbeiten, bekommen eine Nachricht.</p>` +
     days.map(d => `<div class="prow2"><span class="grow"><b>${esc(fmtDay(d))}</b></span><button class="primary" style="width:auto" data-remind="${d}">🔔 Erinnern</button></div>`).join('');
