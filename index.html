@@ -1199,8 +1199,8 @@ async function markAllRead() {
 // ----- vistas -----
 // Junta horas registadas e turnos do admin para um dia
 const capN = n => (n || '?').replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-const whenDay = key => parseKey(key).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
-const whenTime = o => o.oe ? `${o.start} Uhr bis Ende` : (o.end === o.start || !o.end ? `${o.start} Uhr` : `${o.start}–${o.end} Uhr`);
+const whenDay = key => parseKey(key).toLocaleDateString('de-DE', { weekday: 'long' }) + ' ' + key.slice(8, 10) + '.' + key.slice(5, 7) + '.' + key.slice(2, 4);
+const whenTime = o => o.oe ? `${o.start} – Ende` : (o.end === o.start || !o.end ? `${o.start}` : `${o.start} – ${o.end}`);
 const whenTxt = (key, o) => `Am ${whenDay(key)} · ${whenTime(o)}`;
 const rng = o => o.oe ? `${o.start} bis Ende` : (o.end === o.start ? `${o.start}` : `${o.start}–${o.end}`);
 function dayInfo(key) {
@@ -1583,8 +1583,8 @@ function openNotifs() {
       const sw = n.ref_id ? swapStatus[n.ref_id] : null;
       const closedTxt = sw ? ({ accepted: `✅ Übernommen von ${esc(sw.who || 'einem Kollegen')}`, cancelled: 'Der Tausch wurde zurückgezogen.', released: 'Vom Admin freigegeben.' }[sw.st] || 'Nicht mehr offen.') : 'Nicht mehr offen.';
       return `<div class="pill npill ${k || ''}" ${n.needs_ack && !n.ack_at ? '' : `data-nid="${n.id}"`} style="display:block;touch-action:pan-y;${bg}">
-        <b style="${col ? `color:${col};font-size:17px` : ''}">${am ? `Deine Absage bei ${esc(am[1])} wurde <span style="color:${am[2] ? '#ff6961' : '#30d158'}">${am[2] ? 'nicht bestätigt' : 'bestätigt'}</span>` : esc(ttl)}</b>${n.read_at ? '' : ' <span style="color:var(--accent)">●</span>'}
-        <div class="time" style="color:var(--ink);font-size:15px;line-height:1.45;margin-top:4px">${esc(n.body || '').replace(/(Am [^·\n]+? · \d{2}:\d{2}(?:–\d{2}:\d{2})? Uhr(?: bis Ende)?)/, '<span style="display:block;font-size:19px;font-weight:700">$1</span>').replace(/\b(BLUES|VFL)\b/g, (m) => `<b style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</b>`)}</div>
+        <b style="${col ? `color:${col};font-size:17px` : ''}">${am ? `Deine Absage bei ${esc(am[1])} wurde <span style="color:${am[2] ? '#ff6961' : '#30d158'}">${am[2] ? 'nicht bestätigt' : 'bestätigt'}</span>` : esc(ttl).replace(/\b(BLUES|VFL)\b/g, (m) => `<span style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</span>`)}</b>${n.read_at ? '' : ' <span style="color:var(--accent)">●</span>'}
+        <div class="time" style="color:var(--ink);font-size:15px;line-height:1.45;margin-top:4px">${esc(n.body || '').replace(/^(.+?)(?= (?:übernimmt|möchte|hat) )/, '<b style="font-size:17px">$1</b>').replace(/(Am [^·\n]+?) · (\d{2}:\d{2}(?:–\d{2}:\d{2}| – (?:\d{2}:\d{2}|Ende))?(?: Uhr(?: bis Ende)?)?)/, '<span style="display:block;font-size:19px;font-weight:700">$1</span><span style="display:block;font-size:19px;font-weight:700">$2</span>').replace(/\b(BLUES|VFL)\b/g, (m) => `<b style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</b>`)}</div>
         ${n.claim ? claimBtnHTML(n) : ''}
         ${n.ref_id && /Schichttausch gesucht/.test(n.title) ? (swaps.some(x => x.id === n.ref_id && x.rid !== me.id)
           ? `<button class="primary" style="margin-top:8px" data-takeswap="${n.ref_id}">Übernehmen</button>`
