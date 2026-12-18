@@ -163,6 +163,8 @@ header .who{font-size:13px;color:var(--muted)}
 .person.wait .pbtns{flex-basis:100%}
 .bigloc .bl.on{opacity:1}
 .person.wait .pbtns button{flex:1}
+.prow2 button.pedit{width:40px;height:40px;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.prow2 button.pedit svg{width:19px;height:19px}
 .person .pbtns button.pedit{width:40px;height:40px;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center}
 .person .pbtns button.pedit svg{width:19px;height:19px}
 .teamgrp{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:16px 0 2px}
@@ -2048,7 +2050,7 @@ function openRowsHTML() {
     if (!g.length) return '';
     return `<div style="margin-bottom:14px">` + g.map(o => `<div class="prow2"><span class="tag ${o.loc}">${o.loc}</span>
     <span class="grow"><b>${esc(fmtDay(o.day))}</b>${shiftTitles[o.sid] ? `<br><span style="font-weight:700">${esc(shiftTitles[o.sid])}</span>` : ''}<br><span style="color:var(--muted)">${rng(o)}${o.free > 1 ? ' · ' + o.free + ' Plätze' : ''}</span></span>
-    ${isAdmin() ? `<button class="danger" style="width:auto;padding:9px 11px;line-height:0" data-delopen="${o.sid}" data-key="${o.day}" aria-label="Schicht löschen" title="Schicht löschen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>` : ''}
+    ${isAdmin() ? `<button data-editopen="${o.sid}" class="pedit" aria-label="Bearbeiten" title="Bearbeiten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}
     ${busyOn(o.day) ? `<button class="ghost" style="width:auto;opacity:.55" disabled>Du bist schon eingeteilt</button>` : `<button class="primary" style="width:auto" data-claim="${o.sid}" data-key="${o.day}">Übernehmen</button>`}</div>`).join('') + `</div>`;
   }).join('');
 }
@@ -2170,6 +2172,46 @@ function openTeamEdit(id) {
     <div class="stack">${b('data-rename', 'Name ändern')}${p.id === me.id ? '' : b('data-role', p.role === 'admin' ? 'Kein Admin mehr' : 'Als Admin hinzufügen')}${p.role === 'admin' ? '' : `<button class="danger" data-remove="${p.id}" style="width:100%;padding:14px;font-size:16px">Entfernen</button>`}</div></div>`;
   d.addEventListener('click', e => { if (e.target === d) closeTeamEdit(); });
   document.body.appendChild(d);
+}
+function openSlotEdit(sid) {
+  const o = openSlots.find(x => x.sid === sid) || shifts.find(x => x.id === sid);
+  const sh = shifts.find(x => x.id === sid);
+  if (!sh || !isAdmin()) return;
+  closeSlotEdit();
+  const hrs = [...Array(24).keys()].map(n => String(n).padStart(2, '0') + ':00');
+  if (!sh.oe && !hrs.includes(sh.end)) hrs.push(sh.end);
+  const d = document.createElement('div');
+  d.id = 'slotEdit';
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.55)';
+  d.innerHTML = `<div class="card" style="position:relative;width:100%;max-width:360px;padding:18px"><button data-closeslot="1" aria-label="Schließen" style="position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0;border-radius:17px;font-size:18px">✕</button>
+    <h3 style="margin:0 40px 4px 0">Schicht bearbeiten</h3>
+    <div class="hint" style="margin-bottom:12px">${esc(fmtDay(sh.day))}${shiftTitles[sh.id] ? ' · ' + esc(shiftTitles[sh.id]) : ''}${sh.pub === false ? ' · Entwurf' : ''}</div>
+    <div class="stack">
+      <label>Ort<select id="seLoc">${LOCS.map(l => `<option value="${l}" ${sh.loc === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="row2"><label>Beginn<input type="time" id="seStart" value="${sh.start}"></label>
+      <label>Ende<select id="seEnd"><option value="ende" ${sh.oe ? 'selected' : ''}>bis Ende</option>${hrs.map(t => `<option value="${t}" ${!sh.oe && sh.end === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <button class="primary" data-saveslot="${sh.id}" style="width:100%;padding:14px;font-size:16px">Speichern</button>
+      <button class="danger" data-delslot="${sh.id}" data-key="${sh.day}" style="width:100%;padding:14px;font-size:16px">Schicht löschen</button>
+    </div></div>`;
+  d.addEventListener('click', e => { if (e.target === d) closeSlotEdit(); });
+  document.body.appendChild(d);
+}
+function closeSlotEdit() { const d = document.getElementById('slotEdit'); if (d) d.remove(); }
+async function saveSlotEdit(sid) {
+  const sh = shifts.find(x => x.id === sid);
+  if (!sh) return;
+  const loc = document.getElementById('seLoc').value;
+  const start = document.getElementById('seStart').value;
+  const ev = document.getElementById('seEnd').value;
+  if (!start) { alert('Bitte die Beginn-Zeit eintragen.'); return; }
+  const t = { start, end: ev === 'ende' ? '04:00' : ev, oe: ev === 'ende' };
+  if (sh.people.length > 1 && !confirm('In dieser Schicht sind schon mehrere Personen. Die Änderung gilt für alle. Fortfahren?')) return;
+  const { error } = await sb.from('shifts').update({ location_id: loc, start_time: t.start, end_time: t.end, open_end: t.oe }).eq('id', sid);
+  if (error) { alert(error.message); return; }
+  if (sh.pub !== false) await notify(sh.people.map(p => p.pid).filter(id => id !== me.id), `Deine Schicht bei ${loc} wurde geändert`, `${whenTxt(sh.day, t)} · Vorher: ${sh.loc}, ${whenTime(sh)} · Bitte bestätigen.`, true);
+  closeSlotEdit();
+  await loadAll();
+  toast('Gespeichert ✓');
 }
 function closeTeamEdit() { const d = document.getElementById('teamEdit'); if (d) d.remove(); }
 async function renameUser(id) {
@@ -2323,7 +2365,10 @@ document.addEventListener('click', async e => {
   if (t.dataset.edsave) { adminSaveEntry(selected, t.dataset.edsave, t.dataset.sid); return; }
   if (t.dataset.edremove) { adminRemoveEntry(selected, t.dataset.edremove, t.dataset.sid); return; }
   if (t.dataset.addgo) { adminAddEntry(t.dataset.addgo); return; }
-  if (t.dataset.delopen) { cancelShift(t.dataset.delopen, t.dataset.key, 'Diese offene Schicht löschen?'); return; }
+  if (t.dataset.editopen) { openSlotEdit(t.dataset.editopen); return; }
+  if (t.dataset.closeslot) { closeSlotEdit(); return; }
+  if (t.dataset.saveslot) { saveSlotEdit(t.dataset.saveslot); return; }
+  if (t.dataset.delslot) { closeSlotEdit(); cancelShift(t.dataset.delslot, t.dataset.key, 'Diese Schicht wirklich löschen?'); return; }
   if (t.dataset.claimnotif) { claimFromNotif(t.dataset.claimnotif); return; }
   if (t.dataset.takeswap) { takeSwap(t.dataset.takeswap); return; }
   if (t.dataset.releaseswap) { releaseSwap(t.dataset.releaseswap); return; }
