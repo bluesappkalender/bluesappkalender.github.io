@@ -803,7 +803,7 @@ async function createMeeting(key, timeId = 'mTime') {
   const dayTxt = parseKey(key).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   const others = people.filter(p => p.id !== me.id).map(p => p.id);
   await notify(others, 'Neue Kellnerversammlung',
-    `${dayTxt} um ${time} Uhr. Einen Tag vorher bekommst du eine Erinnerung.`);
+    `${dayTxt} um ${time} Uhr. Einen Tag und eine Stunde vorher bekommst du eine Erinnerung.`);
   await loadAll();
   if (timeId === 'mTime') openDay(key);
   toast(`Versammlung angelegt ✓ ${others.length} Personen benachrichtigt`);
@@ -1004,10 +1004,15 @@ function slotRowHTML(i, v, loc) {
     </div>
     <label style="margin-top:8px">Admin einteilen (optional)<select class="sPerson">
       <option value="">— offen lassen —</option>
-      ${people.filter(p => p.role === 'admin').map(p => `<option value="${p.id}" ${v.pid === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+      ${einteilenAdmins().map(p => `<option value="${p.id}" ${v.pid === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
     </select></label></div>`;
 }
 
+// Lista "Admin einteilen": só estas pessoas, por esta ordem (a Sabrina fica de fora, mas continua admin)
+const EINTEILEN = ['knochi', 'dani', 'vitor', 'christian'];
+function einteilenAdmins() {
+  return EINTEILEN.map(n => people.find(p => p.role === 'admin' && (p.name || '').toLowerCase().split(/\s+/)[0] === n)).filter(Boolean);
+}
 function syncAllSlots() { LOCS.forEach(l => syncSlots('fNeeded-' + l, 'slotRows-' + l)); }
 
 // Uma linha de horário por pessoa necessária; ao mudar o número, as linhas acompanham
@@ -1115,6 +1120,24 @@ function checkSlotRows(rows) {
 
 let nsLoc = 'BLUES';
 async function createShift(key, onlyLoc, draft) {
+  {
+    const kvTitle = (document.getElementById('fTitle-' + onlyLoc).value || '').trim().toLowerCase();
+    if (kvTitle === 'kv') {
+      if (draft) { alert('Die KV bitte unter „Schicht eintragen“ eintragen, nicht unter „Planen“.'); return; }
+      const rows0 = readSlotRows('slotRows-' + onlyLoc);
+      const t = rows0.length && rows0[0].start ? rows0[0].start : '13:30';
+      if (meetings.some(m => m.day === key)) { alert('An diesem Tag gibt es schon eine KV.'); return; }
+      const { error } = await sb.from('meetings').insert({ day: key, start_time: t, created_by: me.id });
+      if (error) { alert(error.message); return; }
+      const dayTxt = parseKey(key).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+      await notify(people.filter(p => p.id !== me.id).map(p => p.id), 'Neue Kellnerversammlung', `${dayTxt} um ${t} Uhr. Einen Tag und eine Stunde vorher bekommst du eine Erinnerung.`);
+      await loadAll();
+      closeSheet();
+      showTab('cal');
+      toast('KV eingetragen ✓ Alle benachrichtigt');
+      return;
+    }
+  }
   const groups = LOCS.filter(l => l === onlyLoc).map(l => ({ loc: l, rows: readSlotRows('slotRows-' + l), title: (document.getElementById('fTitle-' + l).value || '').trim() })).filter(g => g.rows.length || g.title);
   if (!groups.length) { alert('Bitte einen Namen eingeben oder die Anzahl der Personen wählen.'); return; }
   const all = groups.flatMap(g => g.rows);
@@ -1135,6 +1158,7 @@ async function createShift(key, onlyLoc, draft) {
     if (!ok) return;
   }
   await loadAll();
+  if (draft) { dayTab = 'planday'; openDay(key); toast('Geplant ✓ (nur Admins sehen es)'); return; }
   closeSheet();
   showTab('cal');
   toast(draft ? 'Entwurf gespeichert ✓ (nur Admins sehen ihn)' : all.length ? 'Schicht erstellt ✓' : 'Veranstaltung gespeichert ✓');
@@ -1279,9 +1303,9 @@ function dayHTML(key) {
   const av = myAvail[key];
   const admin = isAdmin();
   const tabs = [];
-  tabs.push(['create', 'Termin<br>eintragen']);
+  tabs.push(['create', 'Meine Schicht<br>eintragen']);
   tabs.push(['who', 'Wer<br>arbeitet']);
-  if (admin && (parseKey(key).getDay() === 6 || meetings.some(m => m.day === key))) tabs.push(['meet', 'KV']);
+  if (admin) tabs.push(['planday', 'Planen']);
   if (admin) tabs.push(['newshift', 'Schicht<br>eintragen']);
   if (!tabs.some(t => t[0] === dayTab)) dayTab = 'create';
 
@@ -1296,7 +1320,7 @@ function dayHTML(key) {
     });
     meetings.filter(m => m.day === key).forEach(m => {
       h += `<div class="pill kvpill" style="margin-top:8px"><span class="tag">KV</span>
-        <span class="pn">${esc(m.title)}</span><span class="time">${m.time} Uhr</span></div>`;
+        <span class="pn">${esc(m.title)}</span><span class="time">${m.time} Uhr</span>${admin ? `<button class="danger" style="width:auto" data-delmeeting="${m.id}" data-key="${key}">Löschen</button>` : ''}</div>`;
     });
     const working = list.filter(e => !e.open).sort((x, y) => x.start.localeCompare(y.start) || x.loc.localeCompare(y.loc));
     h += `<div class="section"><h3>Wer arbeitet am ${key.slice(8, 10)}.${key.slice(5, 7)}.${key.slice(2, 4)}</h3>`;
@@ -1364,19 +1388,35 @@ function dayHTML(key) {
     h += list ? `<div class="section"><h3>Schichten an diesem Tag</h3>${list}</div>` : `<div class="section"><h3>Schichten an diesem Tag</h3><div class="empty">An diesem Tag gibt es noch keine Schichten.</div></div>`;
   }
 
-  // ----- Aba (só admin): Neue Schicht -----
-  if (dayTab === 'newshift' && admin) {
-    h += `<div class="section"><h3>Neue Schicht eintragen</h3><div class="stack">
+  // ----- Abas (só admin): Schicht eintragen (logo, com aviso) e Planen (rascunho, sem aviso) -----
+  if ((dayTab === 'newshift' || dayTab === 'planday') && admin) {
+    const plan = dayTab === 'planday';
+    if (plan) {
+      const dd = shifts.filter(x => x.day === key && x.pub === false).sort((x, y) => x.loc.localeCompare(y.loc) || x.start.localeCompare(y.start));
+      const dev = events.filter(v => v.day === key && v.published === false && !dd.some(x => x.eid === v.id));
+      h += `<div class="section"><h3>Planen · nur für Admins</h3>
+        <div class="hint">Plane hier, was du an diesem Tag brauchst (Personen, Uhrzeiten, Art). Die Mitarbeiter sehen und bekommen nichts, bis du „Veröffentlichen“ drückst. Dann sind die offenen Plätze für alle frei zum Übernehmen.</div></div>`;
+      if (dd.length || dev.length) {
+        h += `<div class="section"><h3>Geplant für diesen Tag</h3>` + dd.map(x => `<div class="pill" style="flex-wrap:wrap"><span class="tag ${x.loc}">${x.loc}</span>
+          <span class="pn">${shiftTitles[x.id] ? esc(shiftTitles[x.id]) + '<br>' : ''}<span style="font-weight:400;color:var(--muted)">${rng(x)} · ${x.people.length ? x.people.map(p => esc(p.name)).join(', ') : 'Offen'}</span></span>
+          <button class="danger" data-cancel="${x.id}" data-key="${key}">Löschen</button></div>`).join('')
+          + dev.map(v => `<div class="pill"><span class="tag ${v.location_id}">${v.location_id}</span><span class="pn">${esc(v.title)}</span></div>`).join('')
+          + `<div class="stack" style="margin-top:12px"><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="pubNotifyDay" checked style="width:auto;height:auto"> Mitarbeiter benachrichtigen</label>
+          <button class="primary" data-publish="${key}">Veröffentlichen</button></div></div>`;
+      }
+    }
+    h += `<div class="section"><h3>${plan ? 'Neu planen' : 'Neue Schicht eintragen'}</h3><div class="stack">
       <div class="bigloc" id="segNsLoc">${LOCS.map(l => `<button data-nsloc="${l}" class="bl ${l} ${nsLoc === l ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${LOCS.map(l => `<div class="locbox ${l}" id="nsbox-${l}" ${nsLoc === l ? '' : 'hidden'}>
         <div class="lochead">${l}</div>
         <label>Name der Veranstaltung (optional)<input type="text" id="fTitle-${l}" maxlength="120" placeholder="${l === 'VFL' ? 'z. B. A-Jugend gegen FC Bocholt' : 'z. B. Name der Veranstaltung'}" autocomplete="off"></label>
+        ${plan ? '' : '<div class="hint">KV: einfach „KV“ eintragen. Uhrzeit: 1 Person wählen und Beginn setzen, sonst 13:30 Uhr.</div>'}
         <label style="margin-top:10px">Benötigte Personen im ${l}<select id="fNeeded-${l}">${[...Array(26).keys()].map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>
         <div id="slotRows-${l}" class="stack" style="margin-top:10px"></div>
         <div class="stack" style="margin-top:12px">
-          <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fNotifyAll-${l}" checked style="width:auto;height:auto"> Beim Veröffentlichen alle Mitarbeiter benachrichtigen</label>
-          <div class="row2"><button class="ghost" data-create="${key}" data-cloc="${l}" data-draft="1">Entwurf</button><button class="primary" data-create="${key}" data-cloc="${l}">Veröffentlichen</button></div>
-          <div class="hint" style="margin-top:2px">Entwurf: nur Admins sehen die Schicht, niemand wird benachrichtigt.</div>
+          ${plan ? `<input type="checkbox" id="fNotifyAll-${l}" checked hidden>` : `<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fNotifyAll-${l}" checked style="width:auto;height:auto"> Alle Mitarbeiter benachrichtigen</label>`}
+          <button class="primary" data-create="${key}" data-cloc="${l}"${plan ? ' data-draft="1"' : ''}>${plan ? 'Planen (Entwurf speichern)' : `Schicht im ${l} erstellen`}</button>
+          ${plan ? '<div class="hint">Wird als Entwurf gespeichert: niemand wird benachrichtigt.</div>' : ''}
         </div>
       </div>`).join('')}
     </div></div>`;
@@ -1454,7 +1494,7 @@ function openSheet(html) {
   clearTimeout(sheetTimer);
   const wasHidden = sh.hidden || sh.classList.contains('closing');
   document.getElementById('sheetBody').innerHTML = html;
-  sh.style.height = dayTab === 'newshift' ? '92vh' : '72vh';
+  sh.style.height = (dayTab === 'newshift' || dayTab === 'planday') ? '92vh' : '72vh';
   sh.classList.remove('closing'); bd.classList.remove('closing');
   sh.hidden = false; bd.hidden = false;
   if (wasHidden) {
