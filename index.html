@@ -1552,14 +1552,29 @@ function claimBtnHTML(n) {
     if (!cancelAll.includes(c.pid + '|' + c.day)) return '<div style="color:#ff6961;font-weight:700;margin-top:8px">✕ Abgelehnt</div>';
     return `<div style="display:flex;gap:8px;margin-top:10px"><button class="primary" style="flex:1;background:#30d158;color:#04210d" data-confirmcancel="${n.id}">Bestätigen</button><button class="danger" style="flex:1" data-rejectcancel="${n.id}">Ablehnen</button></div>`;
   }
+  if (c.multi) {
+    const rows = c.multi.map((m, i) => {
+      const sub = { day: c.day, ...m };
+      const col = m.loc === 'BLUES' ? '#4da3ff' : '#ffa830';
+      const tm = m.oe ? `${m.start} – Ende` : (m.end && m.end !== m.start ? `${m.start} – ${m.end}` : m.start);
+      const left = claimMatches(sub).reduce((a, o) => a + o.free, 0);
+      const mine = dayInfo(c.day).some(e => !e.open && e.pid === me.id && e.loc === m.loc && e.start === m.start);
+      const act = mine ? '<span style="color:var(--ok);font-weight:700">✓ Du bist dabei</span>'
+        : !left ? '<span style="color:var(--muted)">Vergeben</span>'
+        : `<button class="primary" style="width:auto;padding:10px 14px;white-space:nowrap" data-claimnotif="${n.id}" data-gi="${i}">Ich mach's</button>`;
+      return `<div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:.5px solid var(--line,rgba(255,255,255,.12))"><div style="flex:1;min-width:0"><b style="color:${col}">${esc(m.loc)}</b> <b style="font-size:17px">${tm}</b><div class="time">${left || 0} ${left === 1 ? 'Platz frei' : 'Plätze frei'}</div></div>${act}</div>`;
+    }).join('');
+    return rows;
+  }
   const mineAlready = dayInfo(c.day).some(e => !e.open && e.pid === me.id && e.loc === c.loc && e.start === c.start);
   if (mineAlready) return '<div style="color:var(--ok);font-weight:700;margin-top:8px">✓ Du bist dabei</div>';
   if (!claimMatches(c).length) return '<div style="color:var(--muted);margin-top:8px">Alle Plätze sind vergeben.</div>';
   return `<button class="primary" style="margin-top:10px" data-claimnotif="${n.id}">Ich mach's</button>`;
 }
-async function claimFromNotif(id) {
-  const n = notifs.find(x => x.id === id);
+async function claimFromNotif(id, gi) {
+  let n = notifs.find(x => x.id === id);
   if (!n || !n.claim) return;
+  if (n.claim.multi) n = { ...n, claim: { day: n.claim.day, ...n.claim.multi[+gi || 0] } };
   const m = claimMatches(n.claim);
   if (!m.length) { alert('Dieser Platz ist leider schon vergeben.'); await loadAll(); openNotifs(); return; }
   const busy = dayInfo(n.claim.day).some(e => !e.open && e.pid === me.id);
@@ -1584,7 +1599,7 @@ function openNotifs() {
       const closedTxt = sw ? ({ accepted: `✅ Übernommen von ${esc(sw.who || 'einem Kollegen')}`, cancelled: 'Der Tausch wurde zurückgezogen.', released: 'Vom Admin freigegeben.' }[sw.st] || 'Nicht mehr offen.') : 'Nicht mehr offen.';
       return `<div class="pill npill ${k || ''}" ${n.needs_ack && !n.ack_at ? '' : `data-nid="${n.id}"`} style="display:block;touch-action:pan-y;${bg}">
         <b style="${col ? `color:${col};font-size:17px` : ''}">${am ? `Deine Absage bei ${esc(am[1])} wurde <span style="color:${am[2] ? '#ff6961' : '#30d158'}">${am[2] ? 'nicht bestätigt' : 'bestätigt'}</span>` : esc(ttl).replace(/\b(BLUES|VFL)\b/g, (m) => `<span style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</span>`)}</b>${n.read_at ? '' : ' <span style="color:var(--accent)">●</span>'}
-        <div class="time" style="color:var(--ink);font-size:15px;line-height:1.45;margin-top:4px">${esc(n.body || '').replace(/^(.+?)(?= (?:übernimmt|möchte|hat) )/, '<b style="font-size:17px">$1</b>').replace(/(Am [^·\n]+?) · (\d{2}:\d{2}(?:–\d{2}:\d{2}| – (?:\d{2}:\d{2}|Ende))?(?: Uhr(?: bis Ende)?)?)/, '<span style="display:block;font-size:19px;font-weight:700">$1</span><span style="display:block;font-size:19px;font-weight:700">$2</span>').replace(/\b(BLUES|VFL)\b/g, (m) => `<b style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</b>`)}</div>
+        <div class="time" style="color:var(--ink);font-size:15px;line-height:1.45;margin-top:4px">${(n.claim && n.claim.multi) ? `<span style="display:block;font-size:19px;font-weight:700">Am ${esc(whenDay(n.claim.day))}</span>` : esc(n.body || '').replace(/^(.+?)(?= (?:übernimmt|möchte|hat) )/, '<b style="font-size:17px">$1</b>').replace(/(Am [^·\n]+?) · (\d{2}:\d{2}(?:–\d{2}:\d{2}| – (?:\d{2}:\d{2}|Ende))?(?: Uhr(?: bis Ende)?)?)/, '<span style="display:block;font-size:19px;font-weight:700">$1</span><span style="display:block;font-size:19px;font-weight:700">$2</span>').replace(/\b(BLUES|VFL)\b/g, (m) => `<b style="color:${m === 'BLUES' ? '#4da3ff' : '#ffa830'}">${m}</b>`)}</div>
         ${n.claim ? claimBtnHTML(n) : ''}
         ${n.ref_id && /Schichttausch gesucht/.test(n.title) ? (swaps.some(x => x.id === n.ref_id && x.rid !== me.id)
           ? `<button class="primary" style="margin-top:8px" data-takeswap="${n.ref_id}">Übernehmen</button>`
@@ -2369,7 +2384,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.closeslot) { closeSlotEdit(); return; }
   if (t.dataset.saveslot) { saveSlotEdit(t.dataset.saveslot); return; }
   if (t.dataset.delslot) { closeSlotEdit(); cancelShift(t.dataset.delslot, t.dataset.key, 'Diese Schicht wirklich löschen?'); return; }
-  if (t.dataset.claimnotif) { claimFromNotif(t.dataset.claimnotif); return; }
+  if (t.dataset.claimnotif) { claimFromNotif(t.dataset.claimnotif, t.dataset.gi); return; }
   if (t.dataset.takeswap) { takeSwap(t.dataset.takeswap); return; }
   if (t.dataset.releaseswap) { releaseSwap(t.dataset.releaseswap); return; }
   if (t.dataset.savemine) { saveMine(t.dataset.savemine); return; }
