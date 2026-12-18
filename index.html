@@ -1160,7 +1160,7 @@ async function createShift(key, onlyLoc, draft) {
     if (!ok) return;
   }
   await loadAll();
-  if (draft) { dayTab = 'planday'; openDay(key); toast('Geplant ✓ (nur Admins sehen es)'); return; }
+  if (draft) { closeSheet(); showTab('cal'); toast('Geplant ✓ (nur Admins sehen es)'); return; }
   closeSheet();
   showTab('cal');
   toast(draft ? 'Entwurf gespeichert ✓ (nur Admins sehen ihn)' : all.length ? 'Schicht erstellt ✓' : 'Veranstaltung gespeichert ✓');
