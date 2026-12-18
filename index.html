@@ -353,7 +353,6 @@ button.infoi{width:24px;height:24px;min-width:24px;padding:0;border-radius:12px;
     <div class="adminnav" id="adminNav" hidden></div>
     <div class="tab" id="tab-team" hidden><div class="card" id="teamBox" hidden></div></div>
     <div class="tab" id="tab-cal">
-      <div class="card" id="draftBar" style="margin-bottom:14px" hidden></div>
       <div class="card">
         <div class="calhead">
           <h2 id="title" data-yearpick="1" style="cursor:pointer"></h2>
@@ -374,6 +373,7 @@ button.infoi{width:24px;height:24px;min-width:24px;padding:0;border-radius:12px;
           <span><i class="dot bingo"></i>Bingo</span>
         </div>
       </div>
+      <div class="card" id="draftBar" style="margin-top:14px" hidden></div>
       <p class="empty" style="text-align:center">Tippe auf einen Tag, um deine Zeiten einzutragen.</p>
     </div>
     <div class="tab" id="tab-plan" hidden>
@@ -1824,6 +1824,7 @@ async function refreshPushBox() {
 }
 
 // ----- Veranstaltung (texto livre, só admin cria) -----
+let draftOpen = false;
 function renderDrafts() {
   const box = document.getElementById('draftBar');
   if (!box) return;
@@ -1835,14 +1836,14 @@ function renderDrafts() {
   if (!n) { box.innerHTML = ''; return; }
   const prev = document.getElementById('pubNotify');
   const on = prev ? prev.checked : true;
-  box.innerHTML = `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink)">Entwürfe · ${n}</h3>
-    <div class="hint" style="margin-bottom:8px">Nur Admins sehen diese Einträge. Die Mitarbeiter sehen sie erst nach „Veröffentlichen“.</div>
+  box.innerHTML = `<button class="ghost" data-toggledrafts="1" style="display:flex;justify-content:space-between;align-items:center;width:100%"><b>Entwürfe · ${n}</b><span>${draftOpen ? '▲' : '▼'}</span></button>` + (!draftOpen ? '' : `
+    <div class="hint" style="margin:10px 0 8px">Nur Admins sehen diese Einträge. Die Mitarbeiter sehen sie erst nach „Veröffentlichen“.</div>
     <div class="stack"><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="pubNotify" ${on ? 'checked' : ''} style="width:auto;height:auto"> Mitarbeiter benachrichtigen</label>
     ${[...new Set([...ds.map(x => x.day), ...events.filter(v => v.published === false).map(v => v.day)])].sort().map(d => {
       const k = ds.filter(x => x.day === d).length + events.filter(v => v.day === d && v.published === false && !ds.some(x => x.eid === v.id)).length;
       return `<div class="prow2"><span class="grow"><b>${esc(fmtDay(d))}</b><br><span style="color:var(--muted)">${k === 1 ? '1 Entwurf' : k + ' Entwürfe'}</span></span><button class="primary" style="width:auto" data-publish="${d}">Veröffentlichen</button></div>`;
     }).join('')}
-    <button class="ghost" data-publish="all">Alle Tage auf einmal veröffentlichen</button></div>`;
+    <button class="ghost" data-publish="all">Alle Tage auf einmal veröffentlichen</button></div>`);
 }
 function renderEvents() {
   const box = document.getElementById('evList');
@@ -2294,6 +2295,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (t.dataset.addevent) { addEvent(t.dataset.addevent === 'draft'); return; }
+  if (t.dataset.toggledrafts) { draftOpen = !draftOpen; renderDrafts(); return; }
   if (t.dataset.publish) { publishDrafts(t.dataset.publish === 'all' ? null : t.dataset.publish); return; }
   if (t.dataset.delevent) { deleteEvent(t.dataset.delevent); return; }
   if (t.dataset.closing) { openClosing(t.dataset.closing, t.dataset.loc); return; }
