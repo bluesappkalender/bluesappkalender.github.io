@@ -183,6 +183,8 @@ header h1{white-space:nowrap}
 .pill .pn.open{color:var(--muted);font-style:italic}
 .pill .time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .pill.me{box-shadow:inset 0 0 0 2px var(--accent)}
+.d.hasdraft{outline:1.5px dashed var(--muted);outline-offset:-3px;border-radius:12px}
+.tag.draft{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
 .tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;color:#fff;letter-spacing:.2px}
 .tag.BLUES{background:var(--blues)}
 .tag.VFL{background:var(--vfl)}
@@ -351,6 +353,7 @@ button.infoi{width:24px;height:24px;min-width:24px;padding:0;border-radius:12px;
     <div class="adminnav" id="adminNav" hidden></div>
     <div class="tab" id="tab-team" hidden><div class="card" id="teamBox" hidden></div></div>
     <div class="tab" id="tab-cal">
+      <div class="card" id="draftBar" style="margin-bottom:14px" hidden></div>
       <div class="card">
         <div class="calhead">
           <h2 id="title" data-yearpick="1" style="cursor:pointer"></h2>
@@ -390,8 +393,9 @@ button.infoi{width:24px;height:24px;min-width:24px;padding:0;border-radius:12px;
           <div id="evChips" class="chips"></div>
           <label>Benötigte Personen<select id="evNeeded"></select></label>
           <div id="evSlotRows" class="stack"></div>
-          <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="evNotifyAll" checked style="width:auto;height:auto"> Alle Mitarbeiter benachrichtigen</label>
-          <button class="primary" data-addevent="1" id="evSave">Veranstaltung speichern</button>
+          <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="evNotifyAll" checked style="width:auto;height:auto"> Beim Veröffentlichen alle Mitarbeiter benachrichtigen</label>
+          <div class="row2"><button class="ghost" data-addevent="draft">Entwurf</button><button class="primary" data-addevent="1" id="evSave">Veröffentlichen</button></div>
+          <div class="hint">Entwurf: nur Admins sehen die Veranstaltung, niemand wird benachrichtigt.</div>
           <p class="msg" id="evMsg"></p>
         </div>
       </div>
@@ -737,13 +741,13 @@ async function loadAll() {
   }
   const [pp, sh, av, nt, wl, sw, mt, ev, et, os, stt] = await Promise.all([
     sb.from('profiles').select('id,name,role').eq('active', true).order('name'),
-    sb.from('shifts').select('id,location_id,day,start_time,end_time,open_end,needed,event_id,shift_assignments(profile_id,status,profiles(name))').eq('cancelled', false),
+    sb.from('shifts').select('id,location_id,day,start_time,end_time,open_end,needed,event_id,published,shift_assignments(profile_id,status,profiles(name))').eq('cancelled', false),
     sb.from('availability').select('day,status').eq('profile_id', me.id),
     sb.from('notifications').select('id,title,body,read_at,created_at,needs_ack,ack_at,ref_id,claim').eq('profile_id', me.id).order('created_at', { ascending: false }).limit(50),
     sb.from('work_logs').select('profile_id,day,location_id,start_time,end_time,open_end,profiles(name)'),
     sb.from('swap_requests').select('id,requester_id,day,location_id,start_time,end_time,requester:profiles!requester_id(name)').eq('status', 'open').order('day'),
     sb.from('meetings').select('id,title,day,start_time').order('day')
-    ,sb.from('events').select('id,day,title,location_id,start_time').order('day'),
+    ,sb.from('events').select('id,day,title,location_id,start_time,published').order('day'),
     sb.from('event_titles').select('id,title,last_used').order('last_used', { ascending: false }),
     sb.rpc('open_shifts'),
     sb.from('shift_titles').select('shift_id,title')
@@ -752,7 +756,7 @@ async function loadAll() {
   if (err) { alert('Fehler beim Laden: ' + err.message); return; }
 
   people = (pp.data || []).map(p => ({ ...p, name: capN(p.name) }));
-  shifts = (sh.data || []).map(s => ({ eid: s.event_id,
+  shifts = (sh.data || []).map(s => ({ eid: s.event_id, pub: s.published !== false,
     id: s.id,
     loc: s.location_id,
     day: s.day,
@@ -954,7 +958,7 @@ async function cancelShift(id, key, msg) {
   if (!s || !confirm(msg || 'Diese Schicht absagen?')) return;
   const { error } = await sb.from('shifts').update({ cancelled: true }).eq('id', id);
   if (error) { alert(error.message); return; }
-  await notify(s.people.map(p => p.pid).filter(id => id !== me.id), `🚨 Deine Schicht bei ${s.loc} fällt aus`, `${whenTxt(s.day, s)} · Bitte bestätigen.`, true);
+  if (s.pub !== false) await notify(s.people.map(p => p.pid).filter(id => id !== me.id), `🚨 Deine Schicht bei ${s.loc} fällt aus`, `${whenTxt(s.day, s)} · Bitte bestätigen.`, true);
   await loadAll();
   if (!document.getElementById('sheet').hidden) openDay(key); else toast(msg ? 'Schicht gelöscht ✓' : 'Schicht abgesagt ✓');
 }
@@ -963,7 +967,7 @@ async function unassign(sid, pid, key) {
   const s = shifts.find(x => x.id === sid);
   const { error } = await sb.from('shift_assignments').delete().eq('shift_id', sid).eq('profile_id', pid);
   if (error) { alert(error.message); return; }
-  if (s) await notify([pid], `🚨 Deine Schicht bei ${s.loc} fällt aus`, `${whenTxt(s.day, s)} · Bitte bestätigen.`, true);
+  if (s && s.pub !== false) await notify([pid], `🚨 Deine Schicht bei ${s.loc} fällt aus`, `${whenTxt(s.day, s)} · Bitte bestätigen.`, true);
   await loadAll();
   openDay(key);
 }
@@ -978,7 +982,7 @@ async function assignTo(sid, key) {
   }
   const { error } = await sb.from('shift_assignments').upsert({ shift_id: sid, profile_id: pid, status: 'assigned' }, { onConflict: 'shift_id,profile_id' });
   if (error) { alert(error.message); return; }
-  if (s && pid !== me.id) await notify([pid], `Neue Schicht bei ${s.loc}`, whenTxt(s.day, s));
+  if (s && s.pub !== false && pid !== me.id) await notify([pid], `Neue Schicht bei ${s.loc}`, whenTxt(s.day, s));
   await loadAll();
   openDay(key);
   toast('Person eingetragen ✓');
@@ -1027,35 +1031,73 @@ function syncSlots(needId = 'fNeeded', boxId = 'slotRows') {
 }
 
 // Cria 1 turno por linha (e atribui a pessoa, se escolhida). Devolve true se correu tudo bem.
-async function makeShifts(key, loc, rows, notifyAll, label, title, eventId) {
+async function makeShifts(key, loc, rows, notifyAll, label, title, eventId, draft) {
   const chosen = rows.map(r => r.pid).filter(Boolean);
   for (const r of rows) {
     const { data, error } = await sb.from('shifts')
-      .insert({ location_id: loc, day: key, start_time: r.start, end_time: r.end || '04:00', open_end: !!r.oe, needed: 1, created_by: me.id, event_id: eventId || null })
+      .insert({ location_id: loc, day: key, start_time: r.start, end_time: r.end || '04:00', open_end: !!r.oe, needed: 1, created_by: me.id, event_id: eventId || null, published: !draft })
       .select('id').single();
     if (error) { alert(error.message); await loadAll(); return false; }
     if (title) await sb.from('shift_titles').insert({ shift_id: data.id, title });
     if (r.pid) {
       const { error: e2 } = await sb.from('shift_assignments').insert({ shift_id: data.id, profile_id: r.pid, status: 'assigned' });
       if (e2) { alert(e2.message); await loadAll(); return false; }
-      if (r.pid !== me.id) await notify([r.pid], `Neue Schicht bei ${loc}`, `${label ? label + ' · ' : ''}${whenTxt(key, r)}`);
+      if (r.pid !== me.id && !draft) await notify([r.pid], `Neue Schicht bei ${loc}`, `${label ? label + ' · ' : ''}${whenTxt(key, r)}`);
     }
   }
-  // Aviso a todos sobre as vagas ainda abertas (as pessoas já escolhidas receberam o seu aviso)
+  // Aviso a todos sobre as vagas ainda abertas (as pessoas já escolhidas receberam o seu aviso). Rascunho: nenhum aviso.
   const open = rows.filter(r => !r.pid);
-  if (open.length && notifyAll) {
-    const others = people.filter(p => p.id !== me.id && !chosen.includes(p.id)).map(p => p.id);
-    const groups = {};
-    open.forEach(r => { const k = `${r.start}|${r.end || '04:00'}|${!!r.oe}`; (groups[k] = groups[k] || []).push(r); });
-    for (const g of Object.values(groups)) {
-      const r0 = g[0], n = g.length;
-      const who = n === 1 ? 'eine Person' : `${n} Personen`;
-      const where = loc === 'BLUES' ? 'im BLUES' : 'bei VFL';
-      await notify(others, `Wir brauchen ${who} ${where}`, `${label ? label + ' · ' : ''}${whenTxt(key, { start: r0.start, end: r0.end || '04:00', oe: !!r0.oe })}`, false,
-        { day: key, loc, start: r0.start, end: r0.end || '04:00', oe: !!r0.oe });
+  if (open.length && notifyAll && !draft) await notifyOpen(key, loc, open, label, chosen);
+  return true;
+}
+async function notifyOpen(key, loc, open, label, exclude) {
+  const others = people.filter(p => p.id !== me.id && !exclude.includes(p.id)).map(p => p.id);
+  const groups = {};
+  open.forEach(r => { const k = `${r.start}|${r.end || '04:00'}|${!!r.oe}`; (groups[k] = groups[k] || []).push(r); });
+  for (const g of Object.values(groups)) {
+    const r0 = g[0], n = g.length;
+    const who = n === 1 ? 'eine Person' : `${n} Personen`;
+    const where = loc === 'BLUES' ? 'im BLUES' : 'bei VFL';
+    await notify(others, `Wir brauchen ${who} ${where}`, `${label ? label + ' · ' : ''}${whenTxt(key, { start: r0.start, end: r0.end || '04:00', oe: !!r0.oe })}`, false,
+      { day: key, loc, start: r0.start, end: r0.end || '04:00', oe: !!r0.oe });
+  }
+}
+
+// Entwürfe veröffentlichen: ab jetzt sehen alle die Schichten; die Mitarbeiter werden benachrichtigt
+async function publishDrafts(day) {
+  const el = document.getElementById(day && document.getElementById('pubNotifyDay') ? 'pubNotifyDay' : 'pubNotify');
+  const notifyAll = !el || el.checked;
+  const ds = shifts.filter(x => x.pub === false && (!day || x.day === day));
+  const evIds = new Set(ds.map(x => x.eid).filter(Boolean));
+  events.filter(v => v.published === false && (!day || v.day === day)).forEach(v => evIds.add(v.id));
+  if (!ds.length && !evIds.size) return;
+  const cnt = ds.length + [...evIds].filter(id => !ds.some(x => x.eid === id)).length;
+  if (!confirm(`${cnt === 1 ? '1 Entwurf' : cnt + ' Entwürfe'} jetzt veröffentlichen?\n` + (notifyAll ? 'Die Mitarbeiter werden benachrichtigt.' : 'Ohne Benachrichtigung.'))) return;
+  if (evIds.size) {
+    const { error } = await sb.from('events').update({ published: true }).in('id', [...evIds]);
+    if (error) { alert(error.message); return; }
+  }
+  if (ds.length) {
+    const { error } = await sb.from('shifts').update({ published: true }).in('id', ds.map(x => x.id));
+    if (error) { alert(error.message); await loadAll(); return; }
+  }
+  const openBy = new Map();
+  for (const x of ds) {
+    const label = shiftTitles[x.id] || '';
+    for (const p of x.people) if (p.pid !== me.id) await notify([p.pid], `Neue Schicht bei ${x.loc}`, `${label ? label + ' · ' : ''}${whenTxt(x.day, x)}`);
+    for (let i = x.people.length; i < x.needed; i++) {
+      const k = JSON.stringify([x.day, x.loc, label]);
+      if (!openBy.has(k)) openBy.set(k, []);
+      openBy.get(k).push({ start: x.start, end: x.end, oe: x.oe });
     }
   }
-  return true;
+  if (notifyAll) for (const [k, rows] of openBy) {
+    const [d, loc, label] = JSON.parse(k);
+    await notifyOpen(d, loc, rows, label, ds.filter(x => x.day === d).flatMap(x => x.people.map(p => p.pid)));
+  }
+  await loadAll();
+  if (!document.getElementById('sheet').hidden && day) openDay(day);
+  toast('Veröffentlicht ✓');
 }
 
 function readSlotRows(boxId) {
@@ -1072,7 +1114,7 @@ function checkSlotRows(rows) {
 }
 
 let nsLoc = 'BLUES';
-async function createShift(key, onlyLoc) {
+async function createShift(key, onlyLoc, draft) {
   const groups = LOCS.filter(l => l === onlyLoc).map(l => ({ loc: l, rows: readSlotRows('slotRows-' + l), title: (document.getElementById('fTitle-' + l).value || '').trim() })).filter(g => g.rows.length || g.title);
   if (!groups.length) { alert('Bitte einen Namen eingeben oder die Anzahl der Personen wählen.'); return; }
   const all = groups.flatMap(g => g.rows);
@@ -1082,18 +1124,20 @@ async function createShift(key, onlyLoc) {
     // Com nome = também é Veranstaltung (aparece no calendário, mesmo com 0 pessoas)
     let ev = g.title ? events.find(v => v.day === key && v.location_id === g.loc && (v.title || '').toLowerCase() === g.title.toLowerCase()) : null;
     if (g.title && !ev) {
-      const { data, error } = await sb.from('events').insert({ day: key, title: g.title, location_id: g.loc, start_time: g.rows.length ? g.rows[0].start : null, created_by: me.id }).select('id').single();
+      const { data, error } = await sb.from('events').insert({ day: key, title: g.title, location_id: g.loc, start_time: g.rows.length ? g.rows[0].start : null, created_by: me.id, published: !draft }).select('id').single();
       if (error) { alert(error.message); await loadAll(); return; }
       ev = data;
       await rememberTitle(g.title);
+    } else if (ev && !draft && ev.published === false) {
+      await sb.from('events').update({ published: true }).eq('id', ev.id);
     }
-    const ok = await makeShifts(key, g.loc, g.rows, notifyAll, g.title, g.title, ev && ev.id);
+    const ok = await makeShifts(key, g.loc, g.rows, notifyAll, g.title, g.title, ev && ev.id, draft);
     if (!ok) return;
   }
   await loadAll();
   closeSheet();
   showTab('cal');
-  toast(all.length ? 'Schicht erstellt ✓' : 'Veranstaltung gespeichert ✓');
+  toast(draft ? 'Entwurf gespeichert ✓ (nur Admins sehen ihn)' : all.length ? 'Schicht erstellt ✓' : 'Veranstaltung gespeichert ✓');
 }
 
 // Trabalhador (ou admin) assume um lugar aberto
@@ -1175,7 +1219,7 @@ function render() {
     const info = dayInfo(key);
     const locs = [...new Set(info.filter(e => !e.open).map(e => e.loc))];
     const hasOpen = info.some(e => e.open);
-    const cls = ['d', key === selected ? 'sel' : ''].join(' ');
+    const cls = ['d', key === selected ? 'sel' : '', isAdmin() && (shifts.some(x => x.day === key && x.pub === false) || events.some(v => v.day === key && v.published === false)) ? 'hasdraft' : ''].join(' ');
     cells += `<div class="${cls}" data-day="${key}">
       <span class="n ${key === today ? 'today' : ''}${isRedDay(d) ? ' red' : ''}">${d.getDate()}</span>
       <div class="dots">${locs.map(l => `<i class="dot ${l}"></i>`).join('')}${hasOpen ? '<i class="dot open"></i>' : ''}${meetings.some(m => m.day === key) ? '<i class="dot meet"></i>' : ''}${events.some(v => v.day === key && !/bingo/i.test(v.title || '')) ? '<i class="dot ev"></i>' : ''}${events.some(v => v.day === key && /bingo/i.test(v.title || '')) ? '<i class="dot bingo"></i>' : ''}</div>
@@ -1187,6 +1231,7 @@ function render() {
   badge.hidden = unread === 0;
   badge.textContent = unread;
   try { if (unread > 0) navigator.setAppBadge && navigator.setAppBadge(unread); else navigator.clearAppBadge && navigator.clearAppBadge(); } catch (_) {}
+  renderDrafts();
   renderSwaps();
   renderPlan();
   renderEvents();
@@ -1299,7 +1344,7 @@ function dayHTML(key) {
       ls.forEach(s => {
         const notIn = people.filter(p => p.role === 'admin' && !s.people.some(x => x.pid === p.id));
         list += `<div class="slot pill" style="display:block;margin-bottom:8px">
-          <div class="shrow" style="justify-content:space-between"><b style="font-size:17px">${rng(s)}</b>
+          <div class="shrow" style="justify-content:space-between"><b style="font-size:17px">${rng(s)}${s.pub === false ? ' <span class="tag draft">Entwurf</span>' : ''}</b>
             <span class="time">${s.people.length}/${s.needed} Person</span></div>
           ${shiftTitles[s.id] ? `<div style="font-weight:700;margin:2px 0 4px">${esc(shiftTitles[s.id])}</div>` : ''}
           ${s.people.map(p => `<div class="prow"><span><b>${esc(p.name)}</b></span>
@@ -1311,6 +1356,11 @@ function dayHTML(key) {
       });
       list += `</div>`;
     });
+    const dayDraft = dayShifts.some(x => x.pub === false) || events.some(v => v.day === key && v.published === false);
+    if (dayDraft) h += `<div class="section"><h3>Entwürfe an diesem Tag</h3><div class="stack">
+      <div class="hint">Nur Admins sehen diese Einträge. Die Mitarbeiter sehen sie erst nach „Veröffentlichen“.</div>
+      <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="pubNotifyDay" checked style="width:auto;height:auto"> Mitarbeiter benachrichtigen</label>
+      <button class="primary" data-publish="${key}">Entwürfe dieses Tages veröffentlichen</button></div></div>`;
     h += list ? `<div class="section"><h3>Schichten an diesem Tag</h3>${list}</div>` : `<div class="section"><h3>Schichten an diesem Tag</h3><div class="empty">An diesem Tag gibt es noch keine Schichten.</div></div>`;
   }
 
@@ -1324,8 +1374,9 @@ function dayHTML(key) {
         <label style="margin-top:10px">Benötigte Personen im ${l}<select id="fNeeded-${l}">${[...Array(26).keys()].map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>
         <div id="slotRows-${l}" class="stack" style="margin-top:10px"></div>
         <div class="stack" style="margin-top:12px">
-          <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fNotifyAll-${l}" checked style="width:auto;height:auto"> Alle Mitarbeiter benachrichtigen</label>
-          <button class="primary" data-create="${key}" data-cloc="${l}">Schicht im ${l} erstellen</button>
+          <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fNotifyAll-${l}" checked style="width:auto;height:auto"> Beim Veröffentlichen alle Mitarbeiter benachrichtigen</label>
+          <div class="row2"><button class="ghost" data-create="${key}" data-cloc="${l}" data-draft="1">Entwurf</button><button class="primary" data-create="${key}" data-cloc="${l}">Veröffentlichen</button></div>
+          <div class="hint" style="margin-top:2px">Entwurf: nur Admins sehen die Schicht, niemand wird benachrichtigt.</div>
         </div>
       </div>`).join('')}
     </div></div>`;
@@ -1733,13 +1784,33 @@ async function refreshPushBox() {
 }
 
 // ----- Veranstaltung (texto livre, só admin cria) -----
+function renderDrafts() {
+  const box = document.getElementById('draftBar');
+  if (!box) return;
+  const ds = me && isAdmin() ? shifts.filter(x => x.pub === false) : [];
+  const evIds = new Set(ds.map(x => x.eid).filter(Boolean));
+  (me && isAdmin() ? events.filter(v => v.published === false) : []).forEach(v => evIds.add(v.id));
+  const n = ds.length + [...evIds].filter(id => !ds.some(x => x.eid === id)).length;
+  box.hidden = n === 0;
+  if (!n) { box.innerHTML = ''; return; }
+  const prev = document.getElementById('pubNotify');
+  const on = prev ? prev.checked : true;
+  box.innerHTML = `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink)">Entwürfe · ${n}</h3>
+    <div class="hint" style="margin-bottom:8px">Nur Admins sehen diese Einträge. Die Mitarbeiter sehen sie erst nach „Veröffentlichen“.</div>
+    <div class="stack"><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="pubNotify" ${on ? 'checked' : ''} style="width:auto;height:auto"> Mitarbeiter benachrichtigen</label>
+    ${[...new Set([...ds.map(x => x.day), ...events.filter(v => v.published === false).map(v => v.day)])].sort().map(d => {
+      const k = ds.filter(x => x.day === d).length + events.filter(v => v.day === d && v.published === false && !ds.some(x => x.eid === v.id)).length;
+      return `<div class="prow2"><span class="grow"><b>${esc(fmtDay(d))}</b><br><span style="color:var(--muted)">${k === 1 ? '1 Entwurf' : k + ' Entwürfe'}</span></span><button class="primary" style="width:auto" data-publish="${d}">Veröffentlichen</button></div>`;
+    }).join('')}
+    <button class="ghost" data-publish="all">Alle Tage auf einmal veröffentlichen</button></div>`;
+}
 function renderEvents() {
   const box = document.getElementById('evList');
   if (!me || !box) return;
   const today = iso(new Date());
   const up = events.filter(v => v.day >= today).sort((a, b) => a.day.localeCompare(b.day));
   box.innerHTML = `<h3 class="hint" style="text-transform:uppercase;letter-spacing:.4px;font-weight:700;color:var(--ink)">Kommende Veranstaltungen</h3>` +
-    (up.length ? up.map(v => `<div class="prow2">${v.location_id ? `<span class="tag ${v.location_id}">${v.location_id}</span>` : ''}<span class="grow"><b>${esc(fmtDay(v.day))}</b><br><span style="color:var(--muted)">${v.start_time ? v.start_time.slice(0, 5) + ' Uhr · ' : ''}${esc(v.title)}</span></span>
+    (up.length ? up.map(v => `<div class="prow2">${v.location_id ? `<span class="tag ${v.location_id}">${v.location_id}</span>` : ''}<span class="grow"><b>${esc(fmtDay(v.day))}</b><br><span style="color:var(--muted)">${v.start_time ? v.start_time.slice(0, 5) + ' Uhr · ' : ''}${esc(v.title)}</span>${v.published === false ? ' <span class="tag draft">Entwurf</span>' : ''}</span>
       <button class="danger" data-delevent="${v.id}">Löschen</button></div>`).join('') : '<div class="empty">Keine Veranstaltungen geplant.</div>');
 }
 function renderEvChips() {
@@ -1756,7 +1827,7 @@ async function rememberTitle(title) {
   if (known) await sb.from('event_titles').update({ last_used: new Date().toISOString() }).eq('id', known.id);
   else await sb.from('event_titles').insert({ title });
 }
-async function addEvent() {
+async function addEvent(draft) {
   const m = document.getElementById('evMsg');
   const day = document.getElementById('evDay').value;
   const title = document.getElementById('evTitle').value.trim();
@@ -1766,10 +1837,10 @@ async function addEvent() {
   const rows = readSlotRows('evSlotRows');
   if (rows.length && !checkSlotRows(rows)) return;
   const evStart = document.getElementById('evTime').value || null;
-  const { data: ev, error } = await sb.from('events').insert({ day, title, location_id: evLoc, start_time: evStart, created_by: me.id }).select('id').single();
+  const { data: ev, error } = await sb.from('events').insert({ day, title, location_id: evLoc, start_time: evStart, created_by: me.id, published: !draft }).select('id').single();
   if (error) { m.textContent = error.message; return; }
   if (rows.length) {
-    const ok = await makeShifts(day, evLoc, rows, document.getElementById('evNotifyAll').checked, title, title, ev.id);
+    const ok = await makeShifts(day, evLoc, rows, document.getElementById('evNotifyAll').checked, title, title, ev.id, draft);
     if (!ok) return;
   }
   await rememberTitle(title);
@@ -1777,17 +1848,17 @@ async function addEvent() {
   document.getElementById('evNeeded').value = '0';
   syncSlots('evNeeded', 'evSlotRows');
   m.style.color = 'var(--ok)';
-  m.textContent = 'Gespeichert ✓' + (rows.length ? ' — ' + rows.length + ' Schichten angelegt' : '');
+  m.textContent = (draft ? 'Als Entwurf gespeichert ✓' : 'Gespeichert ✓') + (rows.length ? ' — ' + rows.length + ' Schichten angelegt' : '');
   await loadAll();
   showTab('cal');
-  toast(rows.length ? 'Veranstaltung und Schichten erstellt ✓' : 'Veranstaltung gespeichert ✓');
+  toast(draft ? 'Entwurf gespeichert ✓ (nur Admins sehen ihn)' : rows.length ? 'Veranstaltung und Schichten erstellt ✓' : 'Veranstaltung gespeichert ✓');
 }
 async function deleteEvent(id) {
   const v = events.find(x => String(x.id) === String(id));
   if (!v) return;
   const past = v.day < iso(new Date());
   const linked = past ? [] : shifts.filter(x => x.eid === v.id || (x.day === v.day && x.loc === v.location_id && (shiftTitles[x.id] || '').toLowerCase() === (v.title || '').toLowerCase()));
-  const persons = new Set(linked.flatMap(x => x.people.map(p => p.pid)).filter(p => p !== me.id)).size;
+  const persons = new Set(linked.filter(x => x.pub !== false).flatMap(x => x.people.map(p => p.pid)).filter(p => p !== me.id)).size;
   let q = `Veranstaltung „${v.title}“ am ${whenDay(v.day)} wirklich löschen?`;
   if (linked.length) q += `\n\nAuch ${linked.length === 1 ? 'die Schicht' : `die ${linked.length} Schichten`} dazu ${linked.length === 1 ? 'wird' : 'werden'} gelöscht.` + (persons ? `\n${persons === 1 ? '1 Person bekommt' : persons + ' Personen bekommen'} eine Nachricht und ${persons === 1 ? 'muss' : 'müssen'} bestätigen.` : '');
   if (!confirm(q)) return;
@@ -2174,7 +2245,7 @@ document.addEventListener('click', async e => {
     document.querySelectorAll('.bigloc .bl').forEach(b => b.classList.toggle('on', b.dataset.evloc === evLoc));
     document.getElementById('evForm').hidden = false;
     syncSlots('evNeeded', 'evSlotRows');
-    document.getElementById('evSave').textContent = evLoc + '-Veranstaltung speichern';
+    document.getElementById('evSave').textContent = evLoc + ' veröffentlichen';
     return;
   }
   if (t.dataset.evname) {
@@ -2182,7 +2253,8 @@ document.addEventListener('click', async e => {
     if (hit) { document.getElementById('evTitle').value = hit.title; renderEvChips(); }
     return;
   }
-  if (t.dataset.addevent) { addEvent(); return; }
+  if (t.dataset.addevent) { addEvent(t.dataset.addevent === 'draft'); return; }
+  if (t.dataset.publish) { publishDrafts(t.dataset.publish === 'all' ? null : t.dataset.publish); return; }
   if (t.dataset.delevent) { deleteEvent(t.dataset.delevent); return; }
   if (t.dataset.closing) { openClosing(t.dataset.closing, t.dataset.loc); return; }
   if (t.dataset.backday) { openDay(t.dataset.backday); return; }
@@ -2223,7 +2295,7 @@ document.addEventListener('click', async e => {
     LOCS.forEach(l => { const bx = document.getElementById('nsbox-' + l); if (bx) bx.hidden = l !== nsLoc; });
     return;
   }
-  if (t.dataset.create) { createShift(t.dataset.create, t.dataset.cloc); return; }
+  if (t.dataset.create) { createShift(t.dataset.create, t.dataset.cloc, t.dataset.draft === '1'); return; }
   if (t.dataset.abskind) { pickAbsKind(t.dataset.abskind); return; }
   if (t.dataset.abssend) { sendCancel(t.dataset.abssend, t.dataset.sid); return; }
   if (t.dataset.absage) { requestCancel(t.dataset.absage, t.dataset.sid); return; }
